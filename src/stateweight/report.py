@@ -8,6 +8,7 @@ from importlib import resources
 from pathlib import Path
 
 from .fixes import human, waste_of, waste_parts
+from .money import SOURCES, beyond, dollars, ranked, ready, usd
 
 NOTES = "notes.json"
 
@@ -39,15 +40,22 @@ def summary(data: dict, price: float | None = None) -> str:
         for k in sent["keys"][:6]:
             lines.append(f"  {k['name']:<{width}}  {k['share']:>7.0%}   " + ("the same in every call" if k["same"] else "grows every turn" if k["grows"] else ""))
         lines.append(f"  {'(not from state)':<{width}}  {sent['rest_share']:>7.0%}   instructions, tool descriptions and text made on the way")
+    data = ready(data)
     cost = data.get("cost")
-    if cost and cost["priced"] == cost["calls"]:
-        dear = cost["nodes"][0]
-        lines += ["", f"  Cost: ${cost['cost'] / r['turns'] * 1000:,.2f} per 1,000 turns, ${cost['cost'] / r['conversations'] * 1000:,.2f} per 1,000 conversations"
-                  f"; {dear['cost'] / cost['cost']:.0%} of it in {dear['node']}"]
+    spent = dollars(cost) if cost else None
+    if spent:
+        dear = max(cost["nodes"], key=dollars)
+        lines += ["", f"  Cost: ${spent / r['turns'] * 1000:,.2f} per 1,000 turns, ${spent / r['conversations'] * 1000:,.2f} per 1,000 conversations"
+                  f"; {dollars(dear) / spent:.0%} of it in {dear['node']}"]
+        if cost["unpriced"]["calls"]:
+            lines.append(f"  at list prices ({SOURCES}), with cached tokens at their own rates")
+        if long := beyond(cost):
+            lines.append(f"  {', '.join(long)} got prompts so long that the provider charges more, which isn't counted here")
     if data["findings"]:
         lines.append("")
-        for f in data["findings"]:
-            lines.append(f"  [{f['severity']}] {f['title'].replace('`', '')}")
+        for f, less in ranked(data):
+            about = "up to " if less and f["bill"].get("most") else ""
+            lines.append(f"  [{f['severity']}] {f['title'].replace('`', '')}" + (f": cuts {about}{usd(less)} per 1,000 turns" if less and less >= .005 else ""))
     if data.get("enough"):
         gaps = [c for c in data["enough"]["checks"] if c["level"] != "good"]
         lines += ["", f"  Is this enough? {data['enough']['words']}."] + [f"    {c['title'].replace('`', '')}" for c in gaps]
@@ -131,5 +139,5 @@ def html(data: dict) -> str:
         f"{base64.b64encode((assets / 'fonts' / file).read_bytes()).decode()}) format(\"woff2\")}}"
         for family, file in (("Inter", "inter-latin-wght-normal.woff2"), ("JetBrains Mono", "jetbrains-mono-latin-wght-normal.woff2")))
     page = (assets / "viewer.html").read_text(encoding="utf-8")
-    safe = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")  # can't close the <script> tag
+    safe = json.dumps(ready(data), separators=(",", ":")).replace("<", "\\u003c")  # can't close the <script> tag
     return page.replace("/*FONTS*/", fonts, 1).replace("/*DATA*/", safe, 1)

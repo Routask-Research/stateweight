@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from stateweight.money import ready
 from stateweight.report import html
 
 ROUNDS = Path(__file__).parent.parent / "docs" / "case-studies" / "tradingagents" / "5-rounds.json"
@@ -23,7 +24,7 @@ globalThis.document = { body: make('body'), documentElement: make('html'), creat
 made.data = { textContent: JSON.stringify(INPUT.data) };
 Object.assign(globalThis, { window: globalThis, STATEWEIGHT_SERVER: INPUT.server, innerWidth: INPUT.size[0], innerHeight: INPUT.size[1], addEventListener() {}, location: { hash: '' },
   localStorage: { getItem: (k) => INPUT.stored[k] ?? null, setItem() {} },
-  fetch: async (url, o) => { sent.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ answer: 'ok', keys: [], session: 's' }) }; } });
+  fetch: async (url, o) => { sent.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ answer: 'ok', items: [], session: 's' }) }; } });
 """
 
 
@@ -37,7 +38,7 @@ def viewer(tmp_path):
         """Run the map's script, then ``probe``: an async function's body that returns something JSON can hold."""
         data = data or json.loads(ROUNDS.read_text(encoding="utf-8"))
         code = max(re.findall(r"<script>(.*?)</script>", html({}), re.S), key=len)
-        given = json.dumps({"data": data, "size": size, "server": server, "stored": stored or {}})
+        given = json.dumps({"data": ready(data), "size": size, "server": server, "stored": stored or {}})
         at = tmp_path / "probe.js"
         at.write_text(f"const INPUT = {given};\n{PAGE}\n{code}\n(async () => {{ {probe} }})().then((x) => console.log('\\n>>>' + JSON.stringify(x)));", encoding="utf-8")
         done = subprocess.run([node, str(at)], capture_output=True, text=True, encoding="utf-8", timeout=30)
@@ -51,7 +52,7 @@ def test_the_ask_bar_sends_the_prices_typed_in_cost(viewer):
     stored = {"stateweight-prices": json.dumps({"gpt-6-luna": {"in": "0.10", "out": "0.60"}, "gpt-6-sol": {"in": "", "out": ""}, "of another project": {"in": "3"}})}
     ask = "$('q').value = 'how much?'; await $('ask').onsubmit({ preventDefault() {} }); return sent;"
     server = {"token": "t", "claude": True}
-    assert viewer(ask, server=server, stored=stored) == [{"question": "how much?", "session": None, "prices": {"gpt-6-luna": {"in": .1, "out": .6}}}]
+    assert viewer(ask, server=server, stored=stored) == [{"question": "how much?", "session": None, "prices": {"gpt-6-luna": {"in": .1, "out": .6}}, "stream": True}]
     assert viewer(ask, server=server)[0]["prices"] == {}
 
 
@@ -143,3 +144,121 @@ def test_show_on_map_marks_every_step_a_finding_names(viewer):
             assert seen["panel"].count('class="card on"') == 1
             assert f'data-show="{id}"' in seen["panel"].split('class="card on"')[1].split('class="card "')[0]
         assert len(said["cache:unread"]["off"]) == 5  # the steps it isn't about
+
+
+CREDIT = 'Design based on <a href="https://github.com/haydenschmitty/floorplan" target="_blank" rel="noopener">Floorplan by Hayden Smith</a> (MIT)'
+
+
+def test_the_credit_is_at_the_foot_of_every_panel(viewer):
+    panels = viewer("""const out = [], see = () => out.push($('panel').innerHTML); see(); pickNode('Trader'); see(); pickKey('messages'); see(); showFinding(D.findings[0]); see(); openCheck(); see();
+      for (const v of ['prompts', 'cost']) { $('v-' + v).onclick(); see(); } return out;""")
+    assert len(panels) == 7 and all(p.endswith(f'<p class="credit">{CREDIT}</p>') for p in panels)
+
+
+def test_an_exported_report_carries_the_credit(tmp_path):
+    from stateweight.report import write
+
+    page = write(json.loads(ROUNDS.read_text(encoding="utf-8")), tmp_path / "report").read_text(encoding="utf-8")
+    assert CREDIT in page
+    root = Path(__file__).parent.parent
+    readme, notice = ((root / f).read_text(encoding="utf-8") for f in ("README.md", "NOTICE.md"))
+    assert -1 < readme.index("by Hayden Smith (MIT)") < readme.index("docs/images/") and "Show on map" in notice and "Not a problem" in notice
+
+
+ANSWER = {"title": "What makes the debate heavy", "answer": "[[step:Bull Researcher]] adds 15.1 KB a run, `[[Bear Researcher]]` less. Both write [[key:investment_debate_state]], not [[step:Nobody <b>]].",
+          "items": [{"id": "step:Bull Researcher", "note": "+15.1 KB a run"}, {"id": "step:Bear Researcher", "note": "+12.2 KB a run"}],
+          "change": {"kb": [257, 137], "usd_per_1000_turns": [131.89, 131.89]}, "basis": "measured", "followups": ["What would <caching> save?"], "session": "s"}
+ASK = """const reply = async (a) => { globalThis.fetch = async (url, o) => { sent.push([url, JSON.parse(o.body)]); return { ok: true, json: async () => a }; }; $('q').value = 'why?'; await $('ask').onsubmit({ preventDefault() {} }); };
+  const click = (data) => $('answer').onclick({ target: { closest: () => ({ dataset: data }) } }), marked = (c) => D.nodes.map((n) => n.id).filter((i) => nodeEls[i].classList.contains(c));
+  const now = () => ({ named: marked('named'), sel: marked('sel'), off: marked('off').length, view: S.view, panel: $('panel').innerHTML.match(/<h2[^>]*>(.*?)<\\/h2>/)?.[1] });
+"""
+
+
+def test_an_answer_marks_its_steps_and_a_click_selects_one(viewer):
+    said = viewer(ASK + f"openCheck(); await reply({json.dumps(ANSWER)}); const out = [now(), $('answer').innerHTML];" + """
+      click({ ref: 'step:Bear Researcher' }); out.push(now()); click({ ref: 'key:investment_debate_state' }); out.push([S.keys, now().panel]);
+      view('cost'); click({ ref: 'step:Trader' }); out.push(now()); click({ close: '' }); out.push([$('answer').hidden, now().named.length + now().off]); return out;""", server={"token": "t", "claude": True})
+    both = ["Bear Researcher", "Bull Researcher"]
+    first, card, second, key, outside, closed = said
+    assert (sorted(first["named"]), first["sel"], first["off"], first["view"], first["panel"]) == (both, ["Bull Researcher"], 11, "map", "Bull researcher")  # it stayed on Data check
+    assert (sorted(second["named"]), second["sel"], second["panel"]) == (both, ["Bear Researcher"], "Bear researcher")
+    assert key == [["investment_debate_state"], "investment_debate_state"]
+    assert outside["sel"] == ["Trader"] and outside["view"] == "map" and closed == [True, 0]
+    assert card.count('data-ref="step:Bull Researcher"') == 2 and card.count('data-ref="step:Bear Researcher"') == 2 and "[[" not in card and "`" not in card
+    assert "Nobody &lt;b&gt;" in card and "Nobody" not in "".join(re.findall('data-ref="(.*?)"', card)) and "What would &lt;caching&gt; save?" in card
+    assert "State 257 KB → 137 KB" in card and "Model bill stays at $132 per 1,000 turns" in card and "Measured in these runs" in card
+
+
+def test_answers_without_steps_still_show(viewer):
+    said = viewer(ASK + """await reply({ answer: 'Just **words**', session: 's' }); const plain = [$('answer').innerHTML, now()];
+      await reply({ answer: 'a', items: [{ id: 'key:messages', note: '' }, { id: 'key:trade_date', note: '' }] }); return [plain, S.keys, now().panel];""", server={"token": "t", "claude": True})
+    assert "Just <b>words</b>" in said[0][0] and said[0][1]["named"] == [] and said[1] == ["messages", "trade_date"] and said[2] == "messages"
+
+
+def test_a_failed_question_goes_back_in_the_box(viewer):
+    said = viewer(ASK + """globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); }; $('q').value = 'why?'; await $('ask').onsubmit({ preventDefault() {} });
+      const down = [$('q').value, $('q').disabled, $('send').disabled, $('answer').innerHTML];
+      globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'Took too long.' }) }); await $('ask').onsubmit({ preventDefault() {} }); return [down, $('q').value, $('answer').innerHTML];""", server={"token": "t", "claude": True})
+    assert said[0][:3] == ["why?", False, False] and "Is it still running in your terminal?" in said[0][3] and "Failed to fetch" not in said[0][3]
+    assert said[1] == "why?" and "Took too long." in said[2]
+
+
+@pytest.mark.parametrize("how", ["click({ stop: '' })", "click({ close: '' })", "startReplay()"])
+def test_stopping_cancels_the_question(viewer, how):
+    """Closing the answer used to leave Claude working, and its reply repainted the map from a hidden panel."""
+    said = viewer(ASK + f"""const urls = []; let finish, cut = false;
+      globalThis.fetch = (url, o) => {{ urls.push(url); if (url.endsWith('stop')) return Promise.resolve({{ ok: true }});
+        o.signal.addEventListener('abort', () => cut = true); return new Promise((r) => finish = () => r({{ ok: true, json: async () => ({json.dumps(ANSWER)}) }})); }};
+      $('q').value = 'why?'; const done = $('ask').onsubmit({{ preventDefault() {{}} }}); await new Promise((r) => setTimeout(r, 5));
+      {how}; finish(); await done; const after = [urls, cut, $('answer').hidden, $('q').value, $('q').disabled, now().named]; stop(); clearInterval(timer); return after;""", server={"token": "t", "claude": True})
+    assert said == [["/api/ask", "/api/ask/stop"], True, True, "why?", False, []]
+
+
+def test_progress_shows_while_claude_works(viewer):
+    said = viewer(ASK + """const seen = [], bytes = new TextEncoder().encode('{"doing": "Reading é.py"}\\n{}\\n{"doing": "Writing the answer"}\\n{"answer": "done", "session": "s"}\\n'); let at = 0;
+      const read = async () => { seen.push($('doing').textContent); return at < bytes.length ? { done: false, value: bytes.slice(at, at += 17) } : { done: true }; };  // cut anywhere, even inside a letter
+      globalThis.fetch = async () => ({ ok: true, body: { getReader: () => ({ read }) } }); $('q').value = 'why?'; await $('ask').onsubmit({ preventDefault() {} }); return [[...new Set(seen)], $('answer').innerHTML, session];""", server={"token": "t", "claude": True})
+    assert said[0] == ["", "Reading é.py", "Writing the answer"] and '<div class="a">done</div>' in said[1] and said[2] == "s"
+
+
+ADDRESS = "globalThis.history = { replaceState: (a, b, to) => location.hash = to[0] === '#' ? to : '' }; Object.assign(location, { pathname: '/', search: '' });"
+
+
+def test_the_address_follows_the_selection_and_brings_it_back(viewer):
+    said = viewer(ADDRESS + """const out = [], see = () => out.push(location.hash), now = () => [S.view, S.panel, S.node, S.keys, S.finding?.id ?? null];
+      pickNode('Bull Researcher'); see(); pickKey('messages'); see(); showFinding(D.findings[0]); see(); openCheck(); see(); $('v-cost').onclick(); see(); $('v-map').onclick(); see();
+      const back = []; for (const h of ['#step=Bull%20Researcher', '#key=messages', '#finding=cache%3Aunread', '#check', '#view=cost', '#step=Trader&view=cost', '#step=Gone&key=%E0%A4%A', '#toString=1', '#']) { go(h); back.push([h, ...now()]); if (h.length > 1 && !/Gone|toString/.test(h)) see(); }
+      return [out, back];""")
+    addresses = ["#step=Bull%20Researcher", "#key=messages", "#finding=repeat%3Ainvestment_debate_state", "#check", "#view=cost", ""]
+    assert said[0] == [*addresses, "#step=Bull%20Researcher", "#key=messages", "#finding=cache%3Aunread", "#check", "#view=cost", "#step=Trader&view=cost"]
+    nothing = ["map", "waste", None, [], None]
+    assert [b[1:] for b in said[1]] == [["map", "node", "Bull Researcher", [], None], ["map", "key", None, ["messages"], None], ["map", "waste", None, [], "cache:unread"], ["map", "check", None, [], None],
+                                       ["cost", "waste", None, [], None], ["cost", "node", "Trader", [], None], nothing, nothing, nothing]
+
+
+def test_search_finds_keys_and_steps(viewer):
+    said = viewer("""const look = (q) => { $('find').value = q; $('find').oninput(); return $('keys').innerHTML; }, enter = (key = 'Enter') => $('find').onkeydown({ key });
+      $('find').blur = () => {}; const all = look(''), debate = look('Debate state'), bull = look('bull'), none = look('<zzz>'); look('bull'); enter(); const picked = S.node; look('trade date'); enter(); enter(); const key = S.keys; enter('Escape'); return { all, debate, bull, none, picked, key, cleared: $('keys').innerHTML.includes('What’s in the state') };""")
+    listed = lambda html, what: re.findall(f'data-{what}="(.*?)"', html)  # noqa: E731
+    assert len(listed(said["all"], "k")) > 10 and sorted(listed(said["debate"], "k")) == ["investment_debate_state", "risk_debate_state"]
+    assert listed(said["bull"], "step") == ["Bull Researcher"] and "No key or step is called “&lt;zzz&gt;”" in said["none"]
+    assert said["picked"] == "Bull Researcher" and said["key"] == ["trade_date"] and said["cleared"]
+
+
+def test_not_a_problem_puts_a_finding_aside_with_its_reason(viewer):
+    probe = """const see = () => [$('panel').innerHTML.split('Not a problem (')[0].includes('You pay to cache'), $('n-waste').textContent, $('panel').innerHTML.match(/Not a problem \\((\\d)\\)/)?.[1] ?? null];
+      let kept; localStorage.setItem = (k, v) => { if (k === 'stateweight-aside') kept = v; }; const out = [see()]; """
+    before, put, inside, cost, back, kept, words = viewer(probe + """putAside('cache:unread', 'We <turned> it off'); out.push(see()); const panel = $('panel').innerHTML; $('v-cost').onclick(); out.push([panel.includes('We &lt;turned&gt; it off')], see()); const saved = kept;
+      reset(); view('map'); putAside('cache:unread'); out.push(see()); return [...out, JSON.parse(saved), findingCard(D.findings[0])];""")
+    assert before == back == [True, 4, None] and put == [False, 3, "1"] and inside == [True] and cost[0] is False
+    assert kept == {"TradingAgents, 5 rounds": {"cache:unread": "We <turned> it off"}} and "required" in words
+    stored = {"stateweight-aside": json.dumps(kept)}
+    assert viewer(probe + "return out;", stored=stored)[0] == [False, 3, "1"]
+    other = {**json.loads(ROUNDS.read_text(encoding="utf-8")), "project": {"name": "Another", "summary": ""}}
+    assert viewer(probe + "return out;", other, stored=stored)[0] == before  # one project's reasons say nothing about another's
+
+
+def test_both_sides_can_be_put_away(viewer):
+    said = viewer("""const has = (c) => document.body.classList.contains(c), out = []; $('b-side').onclick(); out.push(has('nopanel')); $('b-dock').onclick(); out.push(has('nodock')); pickNode('Trader'); out.push(has('nopanel'));
+      $('b-dock').onclick(); out.push(has('nodock')); return out;""")
+    assert said == [True, True, False, False]  # picking a step brings its panel back

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .check import problems
+from .check import listed, problems
 from .fixes import human, waste_change, waste_of, waste_parts
 from .report import build, record, summary
 from .scan import scan
@@ -125,8 +125,7 @@ def _budgets(given: list[str], data: dict) -> dict[str, str]:
         if not (sep and name and size):
             raise ValueError(f"--key {text} needs a name and a size, like --key {(known or ['messages'])[0]}=10KB")
         if name not in known:
-            raise ValueError(f"--key {text}: there's no key {name!r} in this measurement. It has {', '.join(known[:12])}"
-                             + (f" and {len(known) - 12} more" if len(known) > 12 else ""))
+            raise ValueError(f"--key {text}: there's no key {name!r} in this measurement. {listed(known)}")
         out[name] = size
     return out
 

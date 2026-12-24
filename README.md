@@ -15,6 +15,8 @@ LangGraph hands the state to every step and saves it as the conversation goes. I
 
 **State Weight shows you what's heavy, which step put it there, who reads it, and what it costs.** It runs on your machine.
 
+Design based on [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith (MIT), which maps whole codebases. See [NOTICE.md](NOTICE.md).
+
 ![The map: every pipe is as thick as the state it carries, and waste is red](docs/images/map.png)
 
 ## Quick start
@@ -78,7 +80,9 @@ Your working copy isn't touched: merge the branch or drop it. Prefer to edit by 
 
 ![The Cost page: dollars per 1,000 turns, by step, by model and by conversation](docs/images/cost.png)
 
-The map marks the **costliest step**. The Cost page shows dollars per 1,000 turns, per conversation and per month; what you pay for (state, the rest of the prompt, replies); how long people wait for the model; and steps that ask it twice when once might do. Dollars are LangSmith's own when it has a price for the model. Otherwise you type the price of each model: stateweight never guesses one, and with several models it won't name a costliest step until it knows their prices.
+The map marks the **costliest step**. The Cost page shows dollars per 1,000 turns, per conversation and per month; what you pay for (state, the rest of the prompt, replies); how long people wait for the model; and steps that ask it twice when once might do. Dollars are LangSmith's own when it has a price for the model. Otherwise they use OpenAI's and Anthropic's list prices, which you can change, or the ones you type for any other model. Reading from the provider's cache and writing to it are billed at their own rates. stateweight never guesses a price: with several models, shares stay "unknown" until each has one.
+
+Findings are ranked by what fixing them would cut from the bill. What they keep **stored** is shown apart, since most stored text never reaches the model.
 
 The Prompts page goes one level deeper: how much of each call came from which state key, and what's repeated word for word every time.
 
@@ -200,6 +204,6 @@ Python 3.11+ and langgraph 0.6+. Tested on langgraph 0.6, 1.0, 1.1, 1.2 and 1.3.
 
 The project is State Weight. The package, the command and the plugin are `stateweight`.
 
-## Credits
+## Licence
 
-The look and the skill's flow follow [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith, which maps whole codebases. See [NOTICE.md](NOTICE.md). Not affiliated with Floorplan or LangChain. MIT licence.
+MIT. Not affiliated with Floorplan or LangChain.
