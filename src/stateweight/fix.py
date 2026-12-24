@@ -33,6 +33,9 @@ and keeps your edit only if every turn takes the same steps, sends the model the
 - Look for every reader first. If the state really needs the key as it is, change nothing and say why.
 - Prefer a fix that doesn't ask callers to pass anything new: load shared data where it's read, through a small cached function.
 Finish with one or two plain sentences for the commit message: what you changed and why it's safe. Leave out what you couldn't run or check."""
+RESHAPE = """
+- The replay compares keys by name: one that keeps its name has to end each turn with the same value. So don't reshape {keys} in place. \
+Put the new shape in a key with a new name, move every reader to it, and remove the old key. If something outside the graph needs the old key, change nothing and say so."""
 
 
 def why_not(finding: dict) -> str:
@@ -114,6 +117,8 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
             kept, session, why = None, None, ""
             for attempt in range(1, tries + 1):
                 rules = RULES.format(folder=folder.relative_to(root).as_posix(), turns=first["turns"])
+                if finding["kind"] == "repeat":
+                    rules += RESHAPE.format(keys=" or ".join(f"`{k}`" for k in finding["keys"]))
                 problem = current[finding["id"]]["prompt"].rsplit("\n", 1)[0]  # its last line asks for a run, which is our job here
                 ask = f"{problem}\n{rules}" if attempt == 1 or not session else (
                     f"That edit was undone, because {why}\nTry again from the original code, or change nothing if there's no safe way.")

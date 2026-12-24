@@ -350,6 +350,8 @@ def test_fix_takes_on_repeated_text(debate, claude, capsys, monkeypatch):
     said = capsys.readouterr().out
     assert "[repeat:debate]" in said and "Kept: 3 of 3 turns identical" in said and "needs fixing" not in said
     assert "repeated inside a key" in said and "holds the same text more than once" in claude.asked[0]
+    assert "don't reshape `debate` in place" in claude.asked[0]  # or a good edit is undone: keys are compared by name
+    assert "No longer in the state: debate." in said and "New in the state: turns." in said
 
 
 def test_fix_says_what_it_skipped_and_why(project, claude, capsys, monkeypatch):
