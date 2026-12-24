@@ -394,6 +394,18 @@ def test_a_measurement_counts_repeated_text_once():
     assert state["waste"] > 0 and state["repeated"] == 0 and state["waste_share"] <= 1
 
 
+def test_a_budget_for_a_key_that_is_not_there_fails():
+    class Mine(TypedDict, total=False):
+        q: str
+        rare: str
+
+    app = weigh(chain(Mine, a=lambda s: {"q": s["q"] + "!"}).compile())
+    app.invoke({"q": "x"})
+    app.assert_under(q="1KB", rare="1KB")  # declared, but these runs never filled it
+    with pytest.raises(AssertionError, match="there's no key 'typo' in this measurement. It has q"):
+        app.assert_under(typo="1KB")
+
+
 def test_prove_is_only_suggested_where_it_can_run(profile):
     from stateweight.fixes import findings
 

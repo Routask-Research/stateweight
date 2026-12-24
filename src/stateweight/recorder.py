@@ -381,7 +381,10 @@ class Recorder:
         """For tests: ``assert_under("10KB", waste=0.2, messages="4KB")``."""
         from .check import problems
 
-        found = problems(self.profile(), state=state, waste=waste, keys=keys)
+        data = self.profile()
+        held = {k["name"] for k in data["keys"]}
+        keys = {k: v for k, v in keys.items() if k in held or k not in self.graph.channels}  # one the class declares may just have stayed empty
+        found = problems(data, state=state, waste=waste, keys=keys)
         assert not found, "state is over budget:\n  - " + "\n  - ".join(found)
 
     # -- instrumenting -----------------------------------------------------

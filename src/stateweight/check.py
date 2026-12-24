@@ -24,6 +24,11 @@ def share_of(text: float | str) -> float:
     return float(text)
 
 
+def listed(known) -> str:
+    known = list(known)
+    return f"It has {', '.join(known[:12])}" + (f" and {len(known) - 12} more" if len(known) > 12 else "")
+
+
 def problems(data: dict, *, state=None, waste=None, keys: dict | None = None) -> list[str]:
     out = []
     if state is not None and data["state"]["max"] > size_of(state):
@@ -33,6 +38,8 @@ def problems(data: dict, *, state=None, waste=None, keys: dict | None = None) ->
         out.append(f"{share:.0%} of the state is wasted: {waste_parts(data['state'])} (budget {share_of(waste):.0%})")
     sizes = {k["name"]: k["max"] for k in data["keys"]}
     for key, limit in (keys or {}).items():
-        if sizes.get(key, 0) > size_of(limit):
+        if key not in sizes:  # it would always pass
+            out.append(f"there's no key {key!r} in this measurement. {listed(sizes)}")
+        elif sizes[key] > size_of(limit):
             out.append(f"`{key}` reached {human(sizes[key])} (budget {human(size_of(limit))})")
     return out
