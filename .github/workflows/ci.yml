@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}, langgraph ${{ matrix.langgraph || 'latest' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.11", langgraph: "0.6.*" }
+          - { os: ubuntu-latest, python: "3.12", langgraph: "1.0.*" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: windows-latest, python: "3.13" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "${{ matrix.python }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, for the map's own tests
+        with: { node-version: 22 }
+      - run: python -m pip install -e ".[test]" "langgraph${{ matrix.langgraph && format('=={0}', matrix.langgraph) || '>=1.2' }}"
+      - run: python -m pytest -ra
+
+  postgres:
+    name: X-ray on a real Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: only-for-this-job }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: python -m pip install -e ".[test,postgres]" langgraph-checkpoint-postgres
+      - run: python -m pytest -ra tests/test_xray.py
+        env: { STATEWEIGHT_TEST_POSTGRES: "postgresql://postgres:only-for-this-job@localhost:5432/postgres" }
+
+  package:
+    name: The package installs and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Use the wheel in an empty folder
+        run: |
+          python -m venv "$RUNNER_TEMP/new"
+          "$RUNNER_TEMP/new/bin/pip" install --quiet dist/*.whl
+          cd "$(mktemp -d)"
+          "$RUNNER_TEMP/new/bin/stateweight" --version
+          "$RUNNER_TEMP/new/bin/stateweight" scan "$GITHUB_WORKSPACE/examples"
+
+  # Our own action, on our own demo: every pull request here gets the comment.
+  prove:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: ./
+        with: { folder: .github/stateweight }

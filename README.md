@@ -21,9 +21,32 @@ Design based on [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayd
 
 ## Quick start
 
+**No LangSmith, no setup, nothing installed?** With [uv](https://docs.astral.sh/uv/), from any folder:
+
+```
+uvx --from git+https://github.com/Routask-Research/stateweight stateweight scan path/to/your/project
+```
+
+It only reads your source and runs nothing. If a list in your state doubles itself, it says so first.
+
+**To weigh a real run**, install it next to your graph and wrap the graph. No account or key is needed, and nothing leaves your machine:
+
 ```
 pip install git+https://github.com/Routask-Research/stateweight
 ```
+
+```python
+# measure.py
+from stateweight import weigh
+from myapp.graph import graph                      # your compiled graph, or the StateGraph
+
+with weigh(graph, outputs=["answer"]) as app:      # outputs: keys only the caller reads
+    for text in ["Hi", "Where's my order?", "Thanks"]:
+        app.invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": "ana"}})
+    app.report("stateweight-report", root=".")
+```
+
+`python measure.py`, then `stateweight open`. Keep that file in `stateweight-report/`: `prove` and `fix` run it again.
 
 | You have | Do this |
 |---|---|
@@ -31,6 +54,7 @@ pip install git+https://github.com/Routask-Research/stateweight
 | Claude Code or Codex | Install the plugin and ask *"What's making my LangGraph state so big?"* [More](#use-it-with-claude-code-or-codex) |
 | A graph you can run | Wrap it with `weigh(graph)`. [More](#use-it-from-python) |
 | Only the source code | `stateweight scan` |
+| A checkpoint database | `stateweight xray checkpoints.db`. It only reads. [More](#x-ray-a-checkpoint-database) |
 
 Just curious? Clone this and run `python examples/bookshop.py`: no keys needed.
 

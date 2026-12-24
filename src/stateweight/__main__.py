@@ -131,7 +131,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {waste_of(data['state'])[2]:.0%} of the state is wasted: {waste_parts(data['state'])}")
             return 1 if over else 0
     except FileNotFoundError as err:
-        print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/.", file=sys.stderr)
+        print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/. "
+              "Nothing to run yet? 'stateweight scan' reads a project's source, and 'stateweight open' reads LangSmith traces.", file=sys.stderr)
         return 2
     except ValueError as err:
         print(f"stateweight: {err}", file=sys.stderr)
