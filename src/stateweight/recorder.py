@@ -18,6 +18,7 @@ import os
 import zlib
 import re
 import threading
+import time
 import warnings
 from typing import Any, Iterator
 
@@ -636,7 +637,7 @@ class _Conversation:
         _conversation.reset(self._token)
 
 
-def _saw(via: str, text: str, tools: str = "") -> Prompt | None:
+def _saw(via: str, text: str, tools: str = "", sent: Any = None) -> Prompt | None:
     """A model is being called. Note which of the keys this node has read are in the prompt."""
     inside = _inside.get()
     if inside is None:
@@ -651,7 +652,8 @@ def _saw(via: str, text: str, tools: str = "") -> Prompt | None:
         watch.on = on
     if not (watch.whole or watch.opaque):
         present = {k: v for k, v in present.items() if k in watch.reads}
-    prompt = measure(via, text, tools, {k: v for k, v in present.items() if k in rec.keys}, keep=rec.evidence is not None)
+    prompt = measure(via, text, tools, {k: v for k, v in present.items() if k in rec.keys}, keep=rec.evidence is not None, sent=sent)
+    prompt.began = time.monotonic()
     with rec._lock:
         event.prompts.append(prompt)
     return prompt
@@ -664,6 +666,7 @@ def _saw_request(path: str, body: bytes):
         return None
 
     def reply(data: Any) -> None:
+        prompt.ended = time.monotonic()
         if isinstance(data, dict):
             note_usage(prompt, data.get("usage"), data.get("model"))
     return reply
@@ -674,7 +677,7 @@ def prompt(messages: Any, tools: Any = None) -> None:
     LangChain models and SDKs that use httpx (OpenAI, Anthropic and others) are noticed on their own."""
     from .prompts import _tools
 
-    _saw("told", text_of(messages), _tools(tools))
+    _saw("told", text_of(messages), _tools(tools), messages)
 
 
 def is_reducer(kind: str) -> bool:

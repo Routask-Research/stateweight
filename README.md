@@ -84,6 +84,24 @@ The map marks the **costliest step**. The Cost page shows dollars per 1,000 turn
 
 Findings are ranked by what fixing them would cut from the bill. What they keep **stored** is shown apart, since most stored text never reaches the model.
 
+### What would caching save?
+
+```
+stateweight simulate
+```
+
+It replays the prompts you recorded against OpenAI's and Anthropic's caching rules, and shows dollars before and after. No model is called. On [TradingAgents](docs/case-studies/tradingagents/README.md) at 5 rounds:
+
+```
+                               read back     written   per 1,000 turns
+  As billed                       85,836     998,928           $131.89
+  As sent, replayed               23,183   1,063,468           $134.43    +2%
+  Without paid caching                 0           0           $114.46   -13%
+  Shared text first, at best     711,441     101,865            $93.97   -29%
+```
+
+The second row is the check: the rules alone come within 2% of the real bill. The last one is a ceiling, because it knows every later call. Measuring with a fake model? Add `--model gpt-5.6-luna` to price it as that one. The measurement keeps the length of each piece of a prompt and which pieces repeat, never the text.
+
 The Prompts page goes one level deeper: how much of each call came from which state key, and what's repeated word for word every time.
 
 ![The Prompts view: how much of each model call came from which state key](docs/images/prompts.png)
@@ -150,6 +168,7 @@ stateweight open        the map: ask it questions, or connect LangSmith
 stateweight scan        what the source alone shows, without running anything
 stateweight fix         fix findings on a branch, keeping only what is proved identical
 stateweight prove       your own changes against the last commit
+stateweight simulate    what the provider's cache costs you, and could, without calling a model
 stateweight compare     this measurement against the last one
 stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
 ```

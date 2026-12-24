@@ -49,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", action="append", default=[], metavar="KEY", help="a key your app reads from the result")
     p.add_argument("--env-file", metavar="FILE", help="take the LANGSMITH_ settings from this file, and nothing else in it")
     p.add_argument("--folder", default=FOLDER, help=f"where to write the map (default: {FOLDER})")
+    p = sub.add_parser("simulate", help="what the provider's prompt cache costs you, and would with shared text first (calls no model)")
+    p.add_argument("folder", nargs="?", default=FOLDER, help=f"a measurement: its folder, or a profile.json (default: {FOLDER})")
+    p.add_argument("--model", help="work it out as if this model had answered every call, like gpt-5.6-luna")
+    p.add_argument("--apart", action="store_true", help="let no turn use what another turn stored, as when turns come hours apart")
+    p.add_argument("--json", action="store_true", help="print the numbers as JSON")
     p = sub.add_parser("check", help="fail when the last measurement is over budget")
     p.add_argument("folder", nargs="?", default=FOLDER)
     p.add_argument("--state", help="the most a conversation may hold, like 20KB")
@@ -82,6 +87,12 @@ def main(argv: list[str] | None = None) -> int:
         if a.command in ("prove", "fix"):
             return _prove(a) if a.command == "prove" else _fix(a)
         folder = Path(a.folder)
+        if a.command == "simulate":
+            from .caching import describe, simulate
+
+            found = simulate(json.loads((folder if folder.suffix == ".json" else folder / "profile.json").read_text(encoding="utf-8")), model=a.model, apart=a.apart)
+            print(json.dumps(found, indent=1) if a.json else describe(found))
+            return 0
         if a.command == "open":
             from .server import serve
 

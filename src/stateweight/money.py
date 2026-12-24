@@ -32,10 +32,14 @@ STORAGE = ("dead", "duplicate", "idle", "resave", "repeat", "overlap")  # their 
 _TOKENS = ("in", "out", "cached", "stored")
 
 
+def plain_name(model: str) -> str:
+    """A model's name without the provider in front or the date behind."""
+    return re.sub(r"-(\d{4}-\d\d-\d\d|\d{8}|latest)$", "", re.sub(r"^(openai|anthropic)/", "", model.lower()))
+
+
 def listed(model: str) -> dict | None:
     """The list price of a model, by its exact name. A provider in front and a date behind don't matter; anything else is another model."""
-    name = re.sub(r"^(openai|anthropic)/", "", model.lower())
-    name = re.sub(r"-(\d{4}-\d\d-\d\d|\d{8}|latest)$", "", name)
+    name = plain_name(model)
     if name not in LIST:
         return None
     into, read, out, long = LIST[name]

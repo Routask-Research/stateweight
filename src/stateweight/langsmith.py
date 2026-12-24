@@ -208,6 +208,12 @@ def _value(value: Any) -> Any:
     return [_value(v) for v in value] if isinstance(value, list) else value
 
 
+def _sent(run: dict) -> list:
+    """The messages of a model call, for their order and where each one ends."""
+    sent = _value(run.get("inputs") or {})
+    return [{"role": "system", "content": sent[k]} if k in ("system", "instructions") else sent[k] for k in SAID if isinstance(sent, dict) and sent.get(k)]
+
+
 def _said(run: dict) -> str:
     sent = _value(run.get("inputs") or {})
     keep = ("content", "tool_calls", "text", "parts", "name", "args", "function", "arguments", "input")
@@ -342,11 +348,12 @@ class Traces:
             if _is_llm(run) and mine in _above(run):
                 extra = run.get("extra") or {}
                 tools = (extra.get("invocation_params") or {}).get("tools") or (run.get("inputs") or {}).get("tools")
-                prompt = measure("langchain", _said(run), _tools(tools), state)
+                prompt = measure("langchain", _said(run), _tools(tools), state, sent=_sent(run))
                 prompt.tokens, prompt.out = run.get("prompt_tokens") or None, run.get("completion_tokens")
                 prompt.cached, prompt.stored = cache_use(run.get("prompt_token_details"))
                 prompt.cost, prompt.cost_in, prompt.cost_out = (_dollars(run.get(k)) for k in ("total_cost", "prompt_cost", "completion_cost"))
                 prompt.model, prompt.seconds = _model(run), _seconds(run)
+                prompt.began, prompt.ended = _span(run) or (None, None)
                 out.append(prompt)
         return out
 
