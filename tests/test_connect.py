@@ -187,6 +187,12 @@ def test_the_question_box_doesnt_pass_the_key_on(monkeypatch, tmp_path):
     from stateweight import server
     seen = {}
     monkeypatch.setenv("LANGSMITH_API_KEY", "good-key")
-    monkeypatch.setattr(server.subprocess, "run", lambda *a, **k: seen.update(k) or type("D", (), {"stdout": "{}", "stderr": ""}))
-    server.ask("claude", tmp_path, {"findings": []}, "why?")
+
+    def start(*args, **how):
+        seen.update(how)
+        raise OSError("far enough")
+
+    monkeypatch.setattr(server.subprocess, "Popen", start)
+    with pytest.raises(OSError, match="far enough"):
+        server.ask("claude", tmp_path, {"findings": []}, "why?")
     assert "good-key" not in json.dumps(seen["env"])

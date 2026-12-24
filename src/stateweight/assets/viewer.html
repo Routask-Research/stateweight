@@ -107,7 +107,7 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 body.nopanel #panel { transform: translateX(24px); opacity: 0; pointer-events: none; visibility: hidden; }
 #panel h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; overflow-wrap: anywhere; }
 #panel h3 { margin: 22px 0 9px; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
-#panel p { margin: 0 0 10px; color: var(--text-2); }
+#panel p { margin: 0 0 10px; color: var(--text-2); } #panel p code { overflow-wrap: anywhere; }
 .kind { display: flex; justify-content: space-between; align-items: center; color: var(--text-3); font-size: 12.5px; margin-bottom: 8px; min-height: 30px; }
 .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; } .big b { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -.04em; } .big span { color: var(--text-2); }
 .card { background: rgba(var(--ink),.045); border-radius: 17px; padding: 13px 14px; margin-bottom: 8px; }
@@ -132,7 +132,10 @@ body.nopanel #mid { right: 16px; } #mid > * { pointer-events: auto; width: min(6
 #ask { display: flex; align-items: center; gap: 8px; border-radius: 28px; padding: 8px 8px 8px 20px; } #ask input { flex: 1; min-width: 60px; height: 38px; border: 0; background: none; outline: none; font-size: 15px; } #ask input::placeholder { color: var(--text-3); }
 #ask:focus-within { box-shadow: 0 0 0 1.5px rgba(var(--ink),.3); }
 #send { width: 38px; height: 38px; border-radius: 99px; border: 0; background: var(--on); color: var(--on-text); display: grid; place-items: center; flex: none; } #send:disabled { opacity: .3; }
-#answer { border-radius: 22px; padding: 14px 18px; max-height: 36vh; overflow: auto; } #answer .q { color: var(--text-3); font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; } #answer .a { white-space: pre-wrap; margin-top: 6px; }
+#answer { border-radius: 22px; padding: 14px 18px; max-height: 36vh; overflow: auto; } #answer .q { color: var(--text-3); font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; } #answer .a { white-space: pre-wrap; margin-top: 6px; } #answer h2 { margin: 4px 0 0; font-size: 16px; line-height: 1.35; letter-spacing: -.01em; font-weight: 600; }
+.ref { border: 0; padding: 0; background: none; font: inherit; font-weight: 600; color: var(--info); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--info) 40%, transparent); text-underline-offset: 3px; } .ref:hover { text-decoration-color: currentColor; } .ref.mono { font-family: var(--mono); font-size: .92em; font-weight: 500; }
+.items { display: grid; gap: 2px; margin: 10px -8px 0; } .items button { border: 0; background: none; border-radius: 11px; padding: 6px 8px; display: flex; justify-content: space-between; gap: 14px; text-align: left; } .items button:hover { background: rgba(var(--ink),.06); } .items b { font-weight: 600; } .items b.mono { font: 500 12.5px var(--mono); } .items span { color: var(--text-2); font-size: 13px; text-align: right; }
+.doing { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-2); } .doing > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #took { color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; } .doing i { width: 8px; height: 8px; border-radius: 50%; background: var(--info); animation: beat 1.2s ease-in-out infinite; } @keyframes beat { 50% { opacity: .25; } }
 #play { border-radius: 22px; padding: 13px 14px 13px 20px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
 #play .w { color: var(--text-3); font-size: 12px; } #play .s { min-height: 42px; color: var(--text-2); } #play .s b { color: var(--text); }
 #play select { background: var(--raise); border: 0; border-radius: 9px; padding: 3px 6px; font-size: 12px; max-width: 200px; }
@@ -353,7 +356,7 @@ const heaviest = Math.max(1, ...ids.map((i) => sum(carriedInto(i))));
 const thick = (n) => n ? 2.5 + 15 * Math.sqrt(n / heaviest) : 1.5;
 
 /* ---------- drawing ---------- */
-const S = { view: 'map', keys: [], node: null, finding: null, panel: 'waste', step: null, turn: 0, zoom: { x: 0, y: 0, k: 1 } };
+const S = { view: 'map', keys: [], node: null, finding: null, named: [], panel: 'waste', step: null, turn: 0, zoom: { x: 0, y: 0, k: 1 } };
 const NAMES = { [START]: 'Start', [END]: 'End' };
 const ICON = { load: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', read: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>', fork: '<path d="M6 4v6a4 4 0 0 0 4 4h8M14 10l4 4-4 4"/>', box: '<rect x="4" y="4" width="16" height="16" rx="4"/>' };
 function nodeCard(n, i) {
@@ -386,7 +389,7 @@ function tagsFor(id, keys) {
   if (!t.length && has) t.push(n.opaque ? ['Unknown', '--text-3', 't-unknown'] : ['Carried, not read', '--bad', 't-bad']); return t;
 }
 function paint() {
-  const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node;
+  const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node, named = S.finding ? S.finding.nodes : S.named;
   document.querySelectorAll('.node[data-n]').forEach((el) => {
     const id = el.dataset.n, n = N[id]; el.className = 'node' + (n ? '' : ' end');
     if (!n) return;
@@ -402,7 +405,7 @@ function paint() {
     const dear = !tracing && !step && top === id; el.querySelector('.mark').innerHTML = dear ? `<span class="dear" title="${pct(shareOf(C.nodes.find((c) => c.node === id)))} of all ${known() ? 'model spending' : 'model tokens'} in these runs">${COIN}Costliest step · ${pct(shareOf(C.nodes.find((c) => c.node === id)))}</span>` : '';
     if (dear) el.classList.add('is-dear');
     if (S.node === id) el.classList.add('sel');
-    if (S.finding?.nodes.length) { if (S.finding.nodes.includes(id)) { el.classList.add('named'); el.classList.remove('off'); } else if (!tracing) el.classList.add('off'); }
+    if (named.length) { if (named.includes(id)) { el.classList.add('named'); el.classList.remove('off'); } else if (!tracing && S.node !== id) el.classList.add('off'); }
     if (step) el.classList.add(step.node === id ? 'now' : 'off');
   });
   document.querySelectorAll('#edges g[data-e]').forEach((g) => {
@@ -435,8 +438,8 @@ function worth(f) {                             // what it cuts from the bill, a
 }
 const todo = (fs, title = 'What to do') => { const rows = ranked(fs); return rows.length ? `<h3>${title}</h3>${rows.filter((f) => cutOf(f) >= .005).length > 1 ? '<p style="font-size:12.5px">These overlap: fixing one makes the others smaller, so don’t add them up.</p>' : ''}${rows.map(findingCard).join('')}` : ''; };
 function findingCard(f) {
-  return `<div class="card ${S.finding === f ? 'on' : ''}" style="--c:var(${SEV[f.severity]})"><div class="t"><span>${rich(f.title)}</span></div><div class="d">${rich(f.detail)}</div>${f.note ? `<div class="note"><b>From reading your code</b>${rich(f.note)}</div>` : ''}
-  <div class="row"><button class="btn primary" data-show="${esc(f.id)}">Show on map</button><button class="btn soft" data-fix="${esc(f.id)}">Fix with Claude</button></div><div class="row" style="margin-top:7px">${worth(f)}</div>
+  return `<div class="card ${S.finding === f ? 'on' : ''}" style="--c:var(${SEV[f.severity]})"><div class="t"><span>${rich(f.title)}</span></div><div class="d">${rich(f.detail)}</div><div class="row" style="margin-bottom:9px">${worth(f)}</div>${f.note ? `<div class="note"><b>From reading your code</b>${rich(f.note)}</div>` : ''}
+  <div class="row"><button class="btn primary" data-show="${esc(f.id)}">Show on map</button><button class="btn soft" data-fix="${esc(f.id)}">Fix with Claude</button></div>
   <details><summary>How to fix it</summary><b style="display:block;margin-top:9px">${rich(f.fix.title)}</b><ol>${f.fix.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ol>${f.fix.snippet ? code(f.fix.snippet) : ''}${f.fix.careful ? `<div class="careful">${rich(f.fix.careful)}</div>` : ''}</details></div>`;
 }
 function proofCard() {
@@ -446,12 +449,12 @@ function proofCard() {
   return p.proved ? `<div class="proved" style="--c:var(--good)"><b>${tick}${p.same} of ${p.turns} turns identical</b>The same turns were replayed on the old and new code. Same answers, same steps${p.prompts ? `, same ${p.prompts} prompts to the model` : ''}. ${rest}<div style="margin-top:6px">${where}</div></div>`
     : `<div class="proved" style="--c:var(--bad)"><b>Not proved: ${p.same} of ${p.turns} turns identical</b>${p.problems.slice(0, 4).map((x) => `<div>${rich(x)}</div>`).join('')}<div style="margin-top:6px">${where}</div></div>`;
 }
-const WAYS = [['in', 'price', 'in'], ['read', 'price-read', 'read from cache'], ['write', 'price-write', 'written to cache'], ['out', 'price-out', 'out']];
+const WAYS = [['in', 'price', 'in'], ['read', 'price-read', 'cache read'], ['write', 'price-write', 'cache write'], ['out', 'price-out', 'out']];
 const boxValue = (m, way) => { const r = rates(m), n = r?.[way]; return prices[m]?.[way] || (n == null ? '' : String(+n.toPrecision(6))); };
 const priceBox = () => measured() ? '' : `<div class="card"><b>Dollars per million tokens</b>${toPrice.map((m, i) => { const at = i ? '-' + i : '', name = m === 'unknown' ? 'your model' : m;
-  return `<div style="margin-top:10px">${esc(name)}${C.list?.[m] ? '' : ' <span style="color:var(--text-3)">isn’t on our price list</span>'}</div><div class="prices">${WAYS.map(([way, id, say]) => `<label class="price"><input class="num" id="${id}${at}" data-price="${i}" data-way="${way}" inputmode="decimal" value="${esc(boxValue(m, way))}" aria-label="Price of ${esc(name)} for a million tokens ${say}">${say}</label>`).join('')}</div>`; }).join('')}<div class="d" id="priced" style="margin:11px 0 0">${priced()}</div></div>`;
+  return `<div style="margin-top:10px">${esc(name)}${C.list?.[m] ? '' : ' <span style="color:var(--text-3)">isn’t on our price list</span>'}</div><div class="prices">${WAYS.map(([way, id, say]) => `<label class="price"><input class="num" id="${id}${at}" data-price="${i}" data-way="${way}" inputmode="decimal" value="${esc(boxValue(m, way))}" aria-label="${esc(name)}, dollars per million tokens, ${say}">${say}</label>`).join('')}</div>`; }).join('')}<div class="d" id="priced" style="margin:11px 0 0">${priced()}</div></div>`;
 const priced = () => !C ? '' : (C.priced ? `LangSmith has a price for ${C.priced} of ${C.calls} calls. This is for the rest. ` : '') + (known() ? `<b>${usd(money(C) / C.turns * 1000)}</b> per 1,000 turns. ` : mixed() ? 'Type the missing prices, in and out, to see dollars and the costliest step. ' : 'Type your model’s prices, in and out, to see dollars. Your provider lists them. ')
-  + (Object.keys(C.list || {}).length ? `List prices come from ${esc(C.list_from)}. Change any that differ for you; empty a box to go back. ` : '') + 'Until you type them, writing to the cache counts as 1.25 times the input price, and reading as the full price if we don’t know the discount.' + (beyond().length ? ` <b>${esc(beyond().join(', '))}</b> got prompts so long that the provider charges more. That isn’t counted here.` : '');
+  + (Object.keys(C.list || {}).length ? `List prices come from ${esc(C.list_from)}. Change any that differ for you; empty a box to go back. ` : '') + (toPrice.some((m) => !C.list?.[m]) ? 'Where you don’t type them, a cache write counts as 1.25 times the input price, and a cache read as the full input price. ' : '') + (beyond().length ? ` <b>${esc(beyond().join(', '))}</b> got prompts so long that the provider charges more. That isn’t counted here.` : '');
 const beyond = () => byModel(C).filter(([m, t]) => C.list?.[m]?.long && t.longest > C.list[m].long).map(([m]) => m);
 const costHead = () => { const top = dearest() || C.nodes[0], n = N[top.node]; return `${mixed() ? `<div class="big"><b style="color:var(--dear)">${C.models.length}</b><span>models, with different prices</span></div><p>Steps can’t be compared by tokens alone, so none is marked as the costliest yet.</p>` : `<div class="big"><b style="color:var(--dear)">${pct(shareOf(top))}</b><span>of model ${known() ? 'spending' : 'tokens'} is in one step</span></div><p><button class="btn soft" data-node="${esc(top.node)}">${COIN}${esc(n?.label || top.node)}</button></p>`}`; };
 const COSTLY = D.findings.filter((f) => ['calls', 'prompt', 'cache', 'resent'].includes(f.kind));
@@ -564,21 +567,22 @@ function bindPanel(p) {
   p.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(D.enough.checks.find((c) => c.id === b.dataset.copy).copy));
   p.querySelectorAll('[data-show]').forEach((b) => b.onclick = () => showFinding(D.findings.find((f) => f.id === b.dataset.show)));
   p.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => copy(D.findings.find((f) => f.id === b.dataset.fix).prompt));
-  p.querySelectorAll('[data-what]').forEach((b) => b.onclick = () => { S.keys = D.hypotheticals[b.dataset.what].keys.filter((k) => K[k]); S.finding = null; view('map'); paint(); });
+  p.querySelectorAll('[data-what]').forEach((b) => b.onclick = () => { select({ keys: D.hypotheticals[b.dataset.what].keys.filter((k) => K[k]), node: S.node, panel: S.panel }); view('map'); paint(); });
 }
 function openPanel(yes) { document.body.classList.toggle('nopanel', !yes); $('b-waste').classList.toggle('on', yes && S.panel !== 'check'); $('b-check').classList.toggle('on', yes && S.panel === 'check'); }
-function openCheck() { stop(); Object.assign(S, { keys: [], node: null, finding: null, panel: 'check' }); openPanel(true); drawPanel(); paint(); }
-function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); Object.assign(S, { keys: [k], node: null, finding: null, panel: 'key' }); openPanel(true); drawPanel(); paint(); }
-function pickNode(n) { stop(); Object.assign(S, { keys: [], node: n, finding: null, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
-function showFinding(f) { stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); $('panel').querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); paint(); }
-function reset() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste' }); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
+const select = (what) => Object.assign(S, { keys: [], node: null, finding: null, named: [], panel: 'waste' }, what);
+function openCheck() { stop(); select({ panel: 'check' }); openPanel(true); drawPanel(); paint(); }
+function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); select({ keys: [k], panel: 'key' }); openPanel(true); drawPanel(); paint(); }
+function pickNode(n) { stop(); select({ node: n, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
+function showFinding(f) { stop(); select({ keys: f.keys, finding: f }); view('map'); drawPanel(true); $('panel').querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); paint(); }
+function reset() { select(); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
 async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Copied. Paste it into Claude Code or Codex.'); }
 let toastTimer; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
 
 /* ---------- replaying a turn ---------- */
 let timer = null;
 function stop() { clearInterval(timer); timer = null; S.step = null; $('play').hidden = true; $('ask').hidden = false; $('b-play').classList.remove('on'); }
-function startReplay() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste', step: 0 }); $('ask').hidden = true; $('answer').hidden = true; $('b-play').classList.add('on'); view('map'); drawPanel(); replay(); }
+function startReplay() { cancel(); select({ step: 0 }); $('ask').hidden = true; $('answer').hidden = true; $('b-play').classList.add('on'); view('map'); drawPanel(); replay(); }
 const listed = (a) => a.length > 3 ? a.slice(0, 3).map((k) => `<code>${esc(k)}</code>`).join(', ') + ` and ${a.length - 3} more` : a.map((k) => `<code>${esc(k)}</code>`).join(', ');
 function replay() {
   const t = D.trace[S.turn], s = t.steps[S.step], w = Object.entries(s.writes), fresh = w.filter(([, x]) => !x.same).map(([k]) => k), same = w.filter(([, x]) => x.same), reads = [...new Set([...s.reads, ...s.routes_on])];
@@ -624,7 +628,7 @@ $('stage').addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey 
 let drag = null;
 $('stage').onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, zx: S.zoom.x, zy: S.zoom.y }; moved = false; };
 addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) { moved = true; $('stage').classList.add('panning'); } if (moved) { S.zoom.x = drag.zx + dx; S.zoom.y = drag.zy + dy; move(); } });
-addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node || S.finding)) reset(); drag = null; $('stage').classList.remove('panning'); });
+addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node || S.finding || S.named.length)) reset(); drag = null; $('stage').classList.remove('panning'); });
 $('z-in').onclick = () => zoom(1.25, undefined, undefined, true); $('z-out').onclick = () => zoom(.8, undefined, undefined, true); $('z-fit').onclick = () => fit(true);
 $('v-map').onclick = () => view('map'); $('v-sizes').onclick = () => view('sizes'); ['prompts', 'cost'].forEach((v) => $('v-' + v).onclick = () => { reset(); openPanel(true); view(v); });
 $('b-check').onclick = () => S.panel === 'check' && !document.body.classList.contains('nopanel') ? reset() : openCheck();
@@ -637,22 +641,72 @@ addEventListener('keydown', (e) => { if (e.target.closest('input,select,dialog')
 let resized; addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { drawMap(); if (S.view === 'sizes') drawSizes(); if (S.view === 'prompts') drawPrompts(); if (S.view === 'cost') drawCost(); }, 150); });
 
 /* ---------- asking ---------- */
-let session = null;
-$('q').placeholder = 'Ask, or try “what if…”'; $('engine').textContent = SERVER?.claude ? 'Claude Code' : 'Copies a prompt';
-$('q').oninput = () => $('send').disabled = !$('q').value.trim();
-$('ask').onsubmit = async (e) => {
-  e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
+const GONE = 'stateweight isn’t answering. Is it still running in your terminal?';
+let session = null, asking = null, halting = null, answered = [];  // asking: the question Claude is working on; answered: the steps the open answer is about
+const target = (id) => { const [, kind, name] = /^(?:(step|key):)?([^]+)$/.exec(id.trim()) || []; return kind !== 'key' && N[name] ? { id: 'step:' + name, step: name, label: N[name].label } : kind !== 'step' && K[name] ? { id: 'key:' + name, key: name, label: name } : { label: name || id }; };
+const linked = (text) => text.split(/`?\[\[(.+?)\]\]`?/).map((x, i) => { if (i % 2 === 0) return rich(x); const t = target(x); return t.id ? `<button class="ref${t.key ? ' mono' : ''}" data-ref="${esc(t.id)}">${esc(t.label)}</button>` : esc(t.label); }).join('');
+const pair = ([a, b], show, name) => `<span class="pill">${name} ${show(a) === show(b) ? `stays at ${show(a)}` : `${show(a)} → ${show(b)}`}</span>`;
+function answerCard(q, a) {
+  const items = (a.items || []).map((x) => [target(x.id), x.note]).filter(([t]) => t.id), c = a.change || {}, kbs = (n) => (n < 100 ? +n.toFixed(1) : Math.round(n)) + ' KB', bill = (n) => usd(n) + ' per 1,000 turns';
+  const facts = (c.kb ? pair(c.kb, kbs, 'State') : '') + (c.usd_per_1000_turns ? pair(c.usd_per_1000_turns, bill, 'Model bill') : '') + (a.basis ? `<span class="pill">${a.basis === 'measured' ? 'Measured in these runs' : 'Claude’s estimate'}</span>` : '');
+  return `<div class="q"><span>${esc(q)}</span><button class="btn icon" data-close aria-label="Close answer">✕</button></div>${a.title ? `<h2>${rich(a.title)}</h2>` : ''}<div class="a">${linked(a.answer)}</div>
+  ${items.length ? `<div class="items">${items.map(([t, note]) => `<button data-ref="${esc(t.id)}"><b class="${t.key ? 'mono' : ''}">${esc(t.label)}</b><span>${rich(note)}</span></button>`).join('')}</div>` : ''}${facts ? `<div class="row" style="margin-top:10px">${facts}</div>` : ''}
+  ${a.followups?.length ? `<div class="row" style="margin-top:10px">${a.followups.map((f) => `<button class="btn soft" data-follow="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}`;
+}
+function point(id) {                            // select what an answer names, keeping the other steps it's about outlined
+  const t = target(id); if (!t.id) return; stop(); const steps = answered.filter((n) => N[n]);
+  select(t.step ? { node: t.step, named: steps, panel: 'node' } : { keys: [t.key], panel: 'key' }); if (S.view !== 'map') view('map'); if (innerWidth > 820) openPanel(true); drawPanel(); paint(); if (t.step) reveal(t.step);
+}
+function reveal(id) {                           // move the map only if the step is hidden behind something
+  const p = L.pos.get([...L.pos.keys()].find((c) => c.id === id)), z = S.zoom, wide = innerWidth > 820; if (!p) return;
+  const x1 = wide ? $('dock').offsetWidth + 40 : 16, x2 = innerWidth - (document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40), y1 = 88, y2 = innerHeight - $('mid').offsetHeight - 40;
+  const nudge = (at, size, lo, hi) => at < lo || size > hi - lo ? lo - at : at + size > hi ? hi - at - size : 0, dx = nudge(z.x + p.x * z.k, p.w * z.k, x1, x2), dy = nudge(z.y + p.y * z.k, p.h * z.k, y1, y2);
+  if (dx || dy) { z.x += dx; z.y += dy; move(true); }
+}
+function free(q = '') { $('q').disabled = false; $('q').value = q; $('send').disabled = !q; $('q').focus(); }
+function cancel() {                             // Stop, or closing the answer while Claude works: the question goes back in the box
+  const me = asking; if (!me) return; asking = null; clearInterval(me.clock);
+  halting = fetch('/api/ask/stop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: '{}' }).catch(() => {}); me.abort.abort();
+  $('answer').hidden = true; free(me.q);
+}
+async function lines(r, each) {                 // the server's progress, a JSON object a line; the last one is the answer
+  const reader = r.body.getReader(), text = new TextDecoder(); let rest = '', last = null;
+  for (;;) { const { done, value } = await reader.read(); rest += done ? '' : text.decode(value, { stream: true }); const all = rest.split('\n'); rest = all.pop();
+    for (const l of all.filter(Boolean)) { last = JSON.parse(l); if (last.doing) each(last.doing); }
+    if (done) return last; }
+}
+async function ask(q) {
   const typed = typedPrices(), all = Object.fromEntries(toPrice.map((m) => [m, rates(m)]).filter(([, r]) => r));
   if (!SERVER?.claude) return copy(`${q}\n\n${Object.keys(all).length ? `Model prices, in dollars per million tokens (read and write are for the provider’s cache): ${JSON.stringify(all)}\n\n` : ''}Answer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
+  if (asking) return;
+  const me = asking = { q, abort: new AbortController(), began: Date.now() };
   $('q').value = ''; $('send').disabled = true; $('q').disabled = true; $('answer').hidden = false;
-  const show = (a) => { $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" aria-label="Close answer">✕</button></div><div class="a">${a}</div>`; $('answer').querySelector('button').onclick = () => { $('answer').hidden = true; reset(); }; };
-  show('<span style="color:var(--text-3)">Reading the measurements and your code…</span>');
+  $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" data-close aria-label="Stop and close">✕</button></div><div class="doing"><i></i><span id="doing" role="status">Reading the measurements</span><span id="took" aria-hidden="true"></span><button class="btn soft" data-stop>Stop</button></div>`;
+  me.clock = setInterval(() => { $('took').textContent = Math.round((Date.now() - me.began) / 1000) + ' s'; }, 1000);
   try {
-    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session, prices: typed }) }), a = await r.json();
-    if (!r.ok) throw new Error(a.error || 'Something went wrong.');
-    session = a.session; show(rich(a.answer)); const keys = (a.keys || []).filter((k) => K[k]); if (keys.length) { Object.assign(S, { keys, node: null, finding: null, panel: 'waste' }); view('map'); paint(); }
-  } catch (err) { show(`<span style="color:var(--bad)">${esc(err.message)}</span>`); }
-  $('q').disabled = false; $('q').focus();
+    await halting; let r, a;
+    try {
+      r = await fetch('/api/ask', { method: 'POST', signal: me.abort.signal, headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session, prices: typed, stream: true }) });
+      a = r.ok && r.body?.getReader ? await lines(r, (t) => { if (asking === me) $('doing').textContent = t; }) : await r.json();
+    } catch { throw new Error(GONE); }
+    if (asking !== me) return;
+    if (!r.ok || a?.error) throw new Error(a?.error || 'Something went wrong.');
+    if (typeof a?.answer !== 'string') throw new Error(GONE);  // it ended without a last word
+    asking = null; session = a.session; $('answer').innerHTML = answerCard(q, a);
+    const found = (a.items || []).map((x) => target(x.id)), steps = found.filter((t) => t.step).map((t) => t.step), keys = found.filter((t) => t.key).map((t) => t.key); answered = steps;
+    if (steps.length) point('step:' + steps[0]); else if (keys.length) { point('key:' + keys[0]); S.keys = keys; paint(); }
+    free();
+  } catch (err) {
+    if (asking !== me) return; asking = null;
+    $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" data-close aria-label="Close">✕</button></div><div class="a" role="alert" style="color:var(--bad)">${esc(err.message)}</div>`; free(q);
+  } finally { clearInterval(me.clock); }
+}
+$('q').placeholder = 'Ask, or try “what if…”'; $('engine').textContent = SERVER?.claude ? 'Claude Code' : 'Copies a prompt';
+$('q').oninput = () => $('send').disabled = !$('q').value.trim();
+$('ask').onsubmit = (e) => { e.preventDefault(); const q = $('q').value.trim(); return q ? ask(q) : undefined; };
+$('answer').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return; const { ref, follow } = b.dataset;
+  if (ref) point(ref); else if (follow) return ask(follow); else if (asking) cancel(); else { $('answer').hidden = true; answered = []; reset(); }
 };
 
 $('crumb').textContent = '/ ' + D.project.name; $('name').textContent = D.project.name; document.title = D.project.name + ' · State Weight';
