@@ -127,3 +127,19 @@ def test_arrowheads_take_the_color_and_weight_of_their_line(viewer):
     sizes = viewer("return L.chains.map((c, i) => [edgeEls[i].children[0].style.strokeWidth, +edgeEls[i].children[3].transform.match(/scale\\((.*)\\)/)[1]]);")
     sizes.sort()
     assert sizes[-1][0] > 2 * sizes[0][0] and sizes[-1][1] > 1.5 * sizes[0][1] and [s for _, s in sizes] == sorted(s for _, s in sizes)
+
+
+def test_show_on_map_marks_every_step_a_finding_names(viewer):
+    """The cache finding names 8 steps and no key. Only the first one used to be picked, and the finding left the panel."""
+    findings = {f["id"]: f for f in json.loads(ROUNDS.read_text(encoding="utf-8"))["findings"]}
+    assert len(findings["cache:unread"]["nodes"]) == 8 and not findings["cache:unread"]["keys"]
+    for start in ("", "pickNode('Trader');", "openPanel(true); view('cost');"):
+        said = viewer(start + """const out = {}; for (const f of D.findings) { showFinding(f); out[f.id] = { view: S.view, panel: $('panel').innerHTML,
+          named: D.nodes.map((n) => n.id).filter((i) => nodeEls[i].classList.contains('named')), off: D.nodes.map((n) => n.id).filter((i) => nodeEls[i].classList.contains('off')) }; }
+          reset(); out.after = D.nodes.filter((n) => nodeEls[n.id].className !== 'node' && nodeEls[n.id].className !== 'node is-dear').length; return out;""")
+        assert said.pop("after") == 0
+        for id, seen in said.items():
+            assert seen["view"] == "map" and set(seen["named"]) == set(findings[id]["nodes"]) and not set(seen["named"]) & set(seen["off"])
+            assert seen["panel"].count('class="card on"') == 1
+            assert f'data-show="{id}"' in seen["panel"].split('class="card on"')[1].split('class="card "')[0]
+        assert len(said["cache:unread"]["off"]) == 5  # the steps it isn't about

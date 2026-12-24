@@ -77,6 +77,7 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .node.t-warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 75%, transparent), 0 0 34px -12px var(--warn); }
 .node.t-unknown { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-3) 75%, transparent); }
 .node.now { box-shadow: 0 0 0 2px var(--on), 0 0 0 8px rgba(var(--ink),.08); }
+.node.named { outline: 2px solid var(--on); outline-offset: 5px; }
 .node.end { width: 96px; height: 38px; border-radius: 99px; padding: 0; align-items: center; justify-content: center; background: var(--raise); color: var(--text-2); font-weight: 500; font-size: 13px; }
 .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -389,6 +390,7 @@ function paint() {
     const dear = !tracing && !step && top === id; el.querySelector('.mark').innerHTML = dear ? `<span class="dear" title="${pct(shareOf(C.nodes.find((c) => c.node === id)))} of all ${known() ? 'model spending' : 'model tokens'} in these runs">${COIN}Costliest step · ${pct(shareOf(C.nodes.find((c) => c.node === id)))}</span>` : '';
     if (dear) el.classList.add('is-dear');
     if (S.node === id) el.classList.add('sel');
+    if (S.finding?.nodes.length) { if (S.finding.nodes.includes(id)) { el.classList.add('named'); el.classList.remove('off'); } else if (!tracing) el.classList.add('off'); }
     if (step) el.classList.add(step.node === id ? 'now' : 'off');
   });
   document.querySelectorAll('#edges g[data-e]').forEach((g) => {
@@ -536,7 +538,7 @@ function openPanel(yes) { document.body.classList.toggle('nopanel', !yes); $('b-
 function openCheck() { stop(); Object.assign(S, { keys: [], node: null, finding: null, panel: 'check' }); openPanel(true); drawPanel(); paint(); }
 function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); Object.assign(S, { keys: [k], node: null, finding: null, panel: 'key' }); openPanel(true); drawPanel(); paint(); }
 function pickNode(n) { stop(); Object.assign(S, { keys: [], node: n, finding: null, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
-function showFinding(f) { if (!f.keys.length && N[f.nodes[0]]) { view('map'); return pickNode(f.nodes[0]); } stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); paint(); }
+function showFinding(f) { stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); $('panel').querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); paint(); }
 function reset() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste' }); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
 async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Copied. Paste it into Claude Code or Codex.'); }
 let toastTimer; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
@@ -590,7 +592,7 @@ $('stage').addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey 
 let drag = null;
 $('stage').onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, zx: S.zoom.x, zy: S.zoom.y }; moved = false; };
 addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) { moved = true; $('stage').classList.add('panning'); } if (moved) { S.zoom.x = drag.zx + dx; S.zoom.y = drag.zy + dy; move(); } });
-addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node)) reset(); drag = null; $('stage').classList.remove('panning'); });
+addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node || S.finding)) reset(); drag = null; $('stage').classList.remove('panning'); });
 $('z-in').onclick = () => zoom(1.25, undefined, undefined, true); $('z-out').onclick = () => zoom(.8, undefined, undefined, true); $('z-fit').onclick = () => fit(true);
 $('v-map').onclick = () => view('map'); $('v-sizes').onclick = () => view('sizes'); ['prompts', 'cost'].forEach((v) => $('v-' + v).onclick = () => { reset(); openPanel(true); view(v); });
 $('b-check').onclick = () => S.panel === 'check' && !document.body.classList.contains('nopanel') ? reset() : openCheck();
