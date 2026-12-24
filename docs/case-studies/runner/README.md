@@ -7,14 +7,12 @@ git clone --branch v0.7.1 https://github.com/TauricResearch/TradingAgents projec
 git clone https://github.com/assafelovic/gpt-researcher projects/gpt-researcher
 git -C projects/gpt-researcher checkout 972de01
 uv venv --python 3.13 envs/ta
-uv pip install --python envs/ta/Scripts/python.exe -e projects/TradingAgents stateweight langgraph-checkpoint-sqlite
+uv pip install --python envs/ta/Scripts/python.exe -e projects/TradingAgents git+https://github.com/Routask-Research/stateweight langgraph-checkpoint-sqlite
 uv venv --python 3.13 envs/gr
-uv pip install --python envs/gr/Scripts/python.exe -r projects/gpt-researcher/requirements.txt json5 stateweight
+uv pip install --python envs/gr/Scripts/python.exe -r projects/gpt-researcher/requirements.txt json5 git+https://github.com/Routask-Research/stateweight
 .\run.ps1          # small: one stock, one report
 .\run.ps1 -Full    # three stocks at 1 and 5 rounds, three reports
 ```
-
-Until stateweight is on PyPI, install it from this repository instead.
 
 It asks for an OpenAI key without showing it. The key goes only to the two projects, and never to a file. Each test stops at a spending limit (`-Limit`). Prices are written in `guard.py`: check that they're still right.
 

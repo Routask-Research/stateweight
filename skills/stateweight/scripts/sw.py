@@ -8,5 +8,5 @@ if source.is_dir():
 try:
     from stateweight.__main__ import main
 except ImportError as err:
-    sys.exit(f"stateweight: {err}. Use the Python that runs the project, or: pip install stateweight")
+    sys.exit(f"stateweight: {err}. Use the Python that runs the project, or: pip install git+https://github.com/Routask-Research/stateweight")
 sys.exit(main())
