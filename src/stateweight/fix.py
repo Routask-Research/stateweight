@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
+from . import money
 from .fixes import human
 from .prove import CantProve, Crashed, baseline, checkout, compare, describe, find_script, git, place, run_once
 from .server import DENIED
@@ -43,6 +44,34 @@ def why_not(finding: dict) -> str:
     if finding["kind"] in KINDS:
         return f"it makes little difference here. To fix it anyway: stateweight fix {finding['id']}"
     return WHY_NOT.get(finding["kind"], _PROMPT)
+
+
+def preview(data: dict, ids: list[str] | None = None) -> str:
+    """What each fix would change, worked out from the last measurement. Nothing is run or edited."""
+    data = money.ready(data)
+    known = {f["id"] for f in data["findings"]}
+    if unknown := [i for i in ids or [] if i not in known]:
+        raise ValueError(f"no finding called {', '.join(unknown)}. There {'is' if len(known) == 1 else 'are'}: {', '.join(sorted(known)) or 'none'}")
+    size, keys, cost = data["state"]["size"], {k["name"]: k["size"] for k in data["keys"]}, data.get("cost")
+    bill = money.dollars(cost) / cost["turns"] * 1000 if cost and money.dollars(cost) else None
+    rows = [(f, less) for f, less in money.ranked(data) if not ids or f["id"] in ids]
+    if not rows:
+        return "There's nothing here that needs fixing."
+    lines = [f"What {'this fix' if len(rows) == 1 else 'each fix'} would change, estimated from the last measurement. Nothing was run or edited."]
+    for f, less in rows:
+        lines.append(f"\n  [{f['id']}] {f['title'].replace('`', '')}")
+        if f["left"] is None:
+            lines.append("    Can't be estimated from these runs.")
+            continue
+        off = sum(keys[k] * (1 - share) for k, share in f["left"].items())
+        lines.append(f"    State  {human(size)} -> {human(size - off)} a conversation" if human(size - off) != human(size) else f"    State  {'barely changes from' if off else 'stays'} {human(size)} a conversation")
+        if f["kind"] == "resave" and f["saves"]:
+            saved = data["storage"]["changed_per_turn"]
+            lines.append(f"    Saved  {human(saved)} -> {human(max(saved - f['saves'], 0))} a turn")
+        if bill is not None:
+            after = f"{money.usd(bill)} -> {'at best ' if f['bill'] and f['bill'].get('most') else ''}{money.usd(max(bill - less, 0))}" if less and less >= .005 else None
+            lines.append(f"    Bill   {after or ('effect unknown' if less is None else f'stays {money.usd(bill)}')}{'' if less is None else ' per 1,000 turns'}")
+    return "\n".join(lines + (["\nThese overlap: fixing one makes the others smaller, so don't add them up."] if len(rows) > 1 else []))
 
 
 def branch_name(root: Path) -> str:

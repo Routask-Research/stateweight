@@ -49,6 +49,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", action="append", default=[], metavar="KEY", help="a key your app reads from the result")
     p.add_argument("--env-file", metavar="FILE", help="take the LANGSMITH_ settings from this file, and nothing else in it")
     p.add_argument("--folder", default=FOLDER, help=f"where to write the map (default: {FOLDER})")
+    p = sub.add_parser("simulate", help="what the provider's prompt cache costs you, and would with shared text first (calls no model)")
+    p.add_argument("folder", nargs="?", default=FOLDER, help=f"a measurement: its folder, or a profile.json (default: {FOLDER})")
+    p.add_argument("--model", help="work it out as if this model had answered every call, like gpt-5.6-luna")
+    p.add_argument("--apart", action="store_true", help="let no turn use what another turn stored, as when turns come hours apart")
+    p.add_argument("--json", action="store_true", help="print the numbers as JSON")
+    p = sub.add_parser("xray", help="which key, and how much old history, fills a checkpoint database (only reads it)")
+    p.add_argument("database", nargs="?", help="a SQLite file, or a postgresql:// address")
+    p.add_argument("--env", metavar="NAME", help="take the address from this environment variable, so its password stays out of your shell history")
+    p.add_argument("--schema", help="the Postgres schema with LangGraph's tables (default: the connection's own)")
+    p.add_argument("--timeout", type=float, default=30, metavar="SECONDS", help="stop reading after this long (default: 30)")
+    p.add_argument("--rows", type=int, default=2000, help="the most checkpoints to open to weigh each key, spread evenly (default: 2000)")
+    p.add_argument("--json", action="store_true", help="print the numbers as JSON")
     p = sub.add_parser("check", help="fail when the last measurement is over budget")
     p.add_argument("folder", nargs="?", default=FOLDER)
     p.add_argument("--state", help="the most a conversation may hold, like 20KB")
@@ -59,10 +71,12 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name, help=text)
         if name == "fix":
             p.add_argument("ids", nargs="*", metavar="FINDING", help="like dead:debug_info (default: all that matter)")
+            p.add_argument("--dry-run", action="store_true", help="only estimate what each fix would change, from the last measurement")
             p.add_argument("--test", metavar="COMMAND", help="also run your tests after each fix, like \"pytest -q\"")
             p.add_argument("--model", help="the Claude model that edits")
         else:
             p.add_argument("--against", default="HEAD", metavar="REF", help="the version to compare with (default: the last commit)")
+            p.add_argument("--markdown", metavar="FILE", help="also write the verdict as a pull request comment")
         p.add_argument("--root", default=".", help="your project (default: here)")
         p.add_argument("--folder", default=FOLDER, help=f"where measure.py is (default: {FOLDER})")
         p.add_argument("--script", default="measure.py")
@@ -79,9 +93,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.command == "langsmith":
             return _langsmith(a)
+        if a.command == "xray":
+            return _xray(a)
         if a.command in ("prove", "fix"):
             return _prove(a) if a.command == "prove" else _fix(a)
         folder = Path(a.folder)
+        if a.command == "simulate":
+            from .caching import describe, simulate
+
+            found = simulate(json.loads((folder if folder.suffix == ".json" else folder / "profile.json").read_text(encoding="utf-8")), model=a.model, apart=a.apart)
+            print(json.dumps(found, indent=1) if a.json else describe(found))
+            return 0
         if a.command == "open":
             from .server import serve
 
@@ -109,7 +131,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {waste_of(data['state'])[2]:.0%} of the state is wasted: {waste_parts(data['state'])}")
             return 1 if over else 0
     except FileNotFoundError as err:
-        print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/.", file=sys.stderr)
+        print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/. "
+              "Nothing to run yet? 'stateweight scan' reads a project's source, and 'stateweight open' reads LangSmith traces.", file=sys.stderr)
         return 2
     except ValueError as err:
         print(f"stateweight: {err}", file=sys.stderr)
@@ -141,6 +164,14 @@ def _scan(root: str) -> int:
     from .static import check
 
     rows = [r for r in check(root) if r["unread"] or r["handed_back"] or r["untrimmed"]]
+    doubling = [h for r in rows for h in r["handed_back"] if h["doubles"]]
+    if doubling:
+        print("\nLISTS THAT DOUBLE THEMSELVES (fix these first)")
+        for h in {(h["file"], h["line"]): h for h in doubling}.values():
+            many = len(h["doubles"]) > 1
+            print(f"  {h['file']}:{h['line']}  {', '.join(h['doubles'])}\n    {h['node']} returns the whole state ({h['how']}). LangGraph appends the returned "
+                  f"{'lists' if many else 'list'} to the old {'ones' if many else 'one'}, so {'they double' if many else 'it doubles'} every time this step runs.\n"
+                  f"    Fix: return only the keys {h['node']} changes.")
     if rows:
         print("\nWORTH A LOOK (from the source alone; run the graph to see what it costs)")
     for r in rows[:20]:
@@ -148,8 +179,7 @@ def _scan(root: str) -> int:
         for k, w in r["unread"].items():
             print(f"    nothing here reads {k} by name; written at {w['file']}:{w['line']}")
         for h in r["handed_back"]:
-            print(f"    {h['node']} hands the whole state back ({h['how']}) at {h['file']}:{h['line']}"
-                  + (f", which appends {', '.join(h['doubles'])} to itself" if h["doubles"] else ""))
+            print(f"    {h['node']} hands the whole state back ({h['how']}) at {h['file']}:{h['line']}" + (", see above" if h["doubles"] else ""))
         if r["untrimmed"]:
             print(f"    {r['untrimmed']} is appended to, and nothing here trims it")
     return 0
@@ -167,6 +197,21 @@ def _settings(file: str | None) -> dict[str, str]:
                 quoted = value[:1] in ("'", '"') and value.find(value[0], 1)
                 found[name.strip()] = value[1:quoted] if quoted and quoted > 0 else value.split(" #")[0].strip()
     return found
+
+
+def _xray(a: argparse.Namespace) -> int:
+    import os
+
+    from .xray import describe, inspect
+
+    if bool(a.database) == bool(a.env):
+        raise ValueError("give a SQLite file or a postgresql:// address, or --env with the variable that holds one")
+    target = a.database or os.environ.get(a.env, "")
+    if not target:
+        raise ValueError(f"{a.env} isn't set")
+    found = inspect(target, timeout=a.timeout, rows=a.rows, schema=a.schema)
+    print(json.dumps(found, indent=1) if a.json else describe(found))
+    return 0
 
 
 def _langsmith(a: argparse.Namespace) -> int:
@@ -206,9 +251,18 @@ def _langsmith(a: argparse.Namespace) -> int:
 def _prove(a: argparse.Namespace) -> int:
     from .prove import describe, prove, weights
 
+    from .pr import comment
+
     root = Path(a.root)
-    found = prove(root, root / a.folder, a.against, a.script)
+    try:
+        found = prove(root, root / a.folder, a.against, a.script)
+    except ValueError as err:
+        if a.markdown:
+            Path(a.markdown).write_text(comment(None, None, None, folder=a.folder, trouble=str(err)), encoding="utf-8")
+        raise
     before, after = found.pop("before"), found.pop("after")
+    if a.markdown:
+        Path(a.markdown).write_text(comment(found, before, after, folder=a.folder), encoding="utf-8")
     print(describe(found))
     if after:
         print(weights(before, after))
@@ -217,10 +271,13 @@ def _prove(a: argparse.Namespace) -> int:
 
 
 def _fix(a: argparse.Namespace) -> int:
-    from .fix import fix
+    from .fix import fix, preview
     from .prove import weights
 
     root = Path(a.root)
+    if a.dry_run:
+        print(preview(json.loads((root / a.folder / "profile.json").read_text(encoding="utf-8")), a.ids))
+        return 0
     found = fix(root, root / a.folder, a.ids, script=a.script, tests=a.test, model=a.model, say=lambda t: print(t, flush=True))
     before, after, skipped = found.pop("before"), found.pop("after"), found.pop("skipped")
     if skipped:

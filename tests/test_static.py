@@ -102,3 +102,41 @@ def test_steps_added_in_a_loop_are_found(tmp_path):
         (tmp_path / str(i) / "app.py").write_text(f"{start}\ng = StateGraph(State)\n{loop}\ng.add_node('three', three)\n")
         found, = graphs(Source(tmp_path / str(i)))
         assert {k: v[1].name for k, v in found["nodes"].items()} == {"one": "one", "two": "two", "three": "three"}, loop
+
+
+DOUBLING = '''
+import operator
+from typing import Annotated, TypedDict
+from langgraph.graph import END, START, StateGraph
+class State(TypedDict, total=False):
+    log: Annotated[list, operator.add]
+    done: bool
+def finish(state):
+    return {**state, "done": True}
+def build():
+    g = StateGraph(State)
+    g.add_node("finish", finish)
+    g.add_edge(START, "finish")
+    g.add_edge("finish", END)
+    return g.compile()
+'''
+
+
+def test_scan_puts_lists_that_double_first_and_says_how_to_fix_them(tmp_path, capsys):
+    from stateweight.__main__ import main
+
+    (tmp_path / "app.py").write_text(DOUBLING)
+    assert main(["scan", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "LISTS THAT DOUBLE THEMSELVES" in said and said.index("DOUBLE") < said.index("WORTH A LOOK")
+    assert "app.py:9  log" in said and "return only the keys finish changes" in said
+    (tmp_path / "app.py").write_text(DOUBLING.replace('{**state, "done": True}', '{"done": True}'))
+    main(["scan", str(tmp_path)])
+    assert "DOUBLE" not in capsys.readouterr().out
+
+
+def test_langgraph_really_doubles_such_a_list(tmp_path):
+    for code, items in ((DOUBLING, 6), (DOUBLING.replace('{**state, "done": True}', '{"done": True}'), 3)):
+        space = {}
+        exec(code, space)
+        assert len(space["build"]().invoke({"log": ["a", "b", "c"]})["log"]) == items

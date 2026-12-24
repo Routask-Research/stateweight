@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from . import fixes
+from . import caching, fixes
 from .enough import assess
 from .evidence import told_apart
 from .prompts import CHARS_PER_TOKEN
@@ -52,6 +52,7 @@ def analyze(rec: Recorder, root: str | os.PathLike | None = None) -> dict:
         "nodes": nodes,
         "prompts": _prompts(turns),
         "cost": _cost(turns),
+        "replay": _replay(turns),
         "edges": _edges(rec, turns),
         "trace": [_trace(t) for t in turns[:MAX_TRACED]],
         "overlaps": _overlaps(rec, turns, keys),
@@ -334,6 +335,18 @@ def _cost(turns: list[Turn]) -> dict | None:
             "models": [tidy(r) for r in sorted(models.values(), key=weight, reverse=True)],
             "chats": [tidy(r) for r in sorted(chats.values(), key=weight, reverse=True)[:60]],
             "per_turn": [{"cost": round(r["cost"], 8), "in": r["in"], "out": r["out"], "unpriced": r["unpriced"]} for r in per_turn[:400]]}
+
+
+def _replay(turns: list[Turn]) -> dict | None:
+    """Every model call in order, as its shape: what ``stateweight simulate`` replays. Lengths and repeats, no text."""
+    calls = [(n, e.node, p) for n, t in enumerate(turns) for e in t.events if e.role == "node" for p in told_apart(e.prompts) if p.parts]
+    if not calls:
+        return None
+    first = min((p.began for _, _, p in calls if p.began is not None), default=0)
+    since = lambda at: None if at is None else round(at - first, 3)  # noqa: E731
+    return caching.shape({"node": node, "turn": n, "model": p.model, "at": since(p.began), "seconds": round(p.ended - p.began, 3) if p.began is not None and p.ended else None,
+                          "in": round(p.tokens or p.chars / CHARS_PER_TOKEN), "out": p.out or 0, "cached": p.cached, "stored": p.stored, "counted": bool(p.tokens),
+                          "parts": p.parts} for n, node, p in calls)
 
 
 # --------------------------------------------------------------------------

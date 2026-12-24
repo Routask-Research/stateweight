@@ -49,7 +49,7 @@ Give `change` only if you were asked about a change, and leave out either pair y
 
 def slim(data: dict) -> dict:
     """The part of a profile a question needs: no step-by-step trace and no ready-made prompts."""
-    keep = {k: v for k, v in data.items() if k not in ("trace", "findings", "copies", "proof")}
+    keep = {k: v for k, v in data.items() if k not in ("trace", "findings", "copies", "proof", "replay")}
     keep["findings"] = [{k: f[k] for k in ("title", "detail", "severity", "saves", "saves_what")} for f in data["findings"]]
     return keep
 

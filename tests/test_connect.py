@@ -48,6 +48,7 @@ def finish(ask):
 def test_from_a_key_to_a_map(page):
     ask, smith, folder, url = page
     assert "cx-title" in call(url)[1] and not folder.exists()  # nothing measured yet: the page starts with Connect
+    assert "${start ? OTHER : ''}" in call(url)[1] and "stateweight scan path/to/project" in call(url)[1]  # and says how to start without LangSmith
     status, link = ask("connect", key=" good-key ", endpoint=smith.url)
     assert status == 200 and [w["name"] for w in link["workspaces"]] == ["Dev", "Empty"] and link["workspace"] == "w1"
     assert [p["name"] for p in link["projects"]] == ["shop-dev"]

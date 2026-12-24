@@ -33,7 +33,9 @@ The reason is how the prompts are built: each one is **a single message** that e
 | The four reports first, then everything else | 6% cheaper | 13% cheaper |
 | The reports, then the debate so far, then the role | 6% cheaper | 20% cheaper |
 
-These are percentages of the whole run. We didn't run the changed version. Moving the role to the end can change the answers, so compare them.
+These are percentages of the whole run. `stateweight simulate 5-rounds.json` works out the ceiling from the same calls: 29% at 5 rounds and 15% at 1, if every piece of shared text went first in the best order, managers included. Its replay of the prompts as they were sent comes within 2% of the bill at 5 rounds and 4% at 1; nearly all the difference is in the analysts, whose tool descriptions these recordings left out.
+
+We didn't run the changed version. Moving the role to the end can change the answers, so compare them.
 
 ## 2. The debate keys hold their own text two or three times
 

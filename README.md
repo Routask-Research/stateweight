@@ -21,9 +21,32 @@ Design based on [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayd
 
 ## Quick start
 
+**No LangSmith, no setup, nothing installed?** With [uv](https://docs.astral.sh/uv/), from any folder:
+
+```
+uvx --from git+https://github.com/Routask-Research/stateweight stateweight scan path/to/your/project
+```
+
+It only reads your source and runs nothing. If a list in your state doubles itself, it says so first.
+
+**To weigh a real run**, install it next to your graph and wrap the graph. No account or key is needed, and nothing leaves your machine:
+
 ```
 pip install git+https://github.com/Routask-Research/stateweight
 ```
+
+```python
+# measure.py
+from stateweight import weigh
+from myapp.graph import graph                      # your compiled graph, or the StateGraph
+
+with weigh(graph, outputs=["answer"]) as app:      # outputs: keys only the caller reads
+    for text in ["Hi", "Where's my order?", "Thanks"]:
+        app.invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": "ana"}})
+    app.report("stateweight-report", root=".")
+```
+
+`python measure.py`, then `stateweight open`. Keep that file in `stateweight-report/`: `prove` and `fix` run it again.
 
 | You have | Do this |
 |---|---|
@@ -31,6 +54,7 @@ pip install git+https://github.com/Routask-Research/stateweight
 | Claude Code or Codex | Install the plugin and ask *"What's making my LangGraph state so big?"* [More](#use-it-with-claude-code-or-codex) |
 | A graph you can run | Wrap it with `weigh(graph)`. [More](#use-it-from-python) |
 | Only the source code | `stateweight scan` |
+| A checkpoint database | `stateweight xray checkpoints.db`. It only reads. [More](#x-ray-a-checkpoint-database) |
 
 Just curious? Clone this and run `python examples/bookshop.py`: no keys needed.
 
@@ -53,6 +77,7 @@ Pick a key to follow it. Green: on its way to a step that reads it. Red: nobody 
 | **Holds its own text twice** | A transcript kept whole, by speaker, and as the latest reply |
 | **Two keys that say the same** | The same document in two formats |
 | **Looked up again, same answer** | A step that repeats a lookup the state already answers |
+| **A list that doubles itself** | `return {**state, ...}` with an `operator.add` list appends the list to itself. `stateweight scan` finds it without running anything |
 | **Cached but never read back** | You pay to write the cache, and no later call uses it |
 
 Each comes with a fix, what it saves, and what to be careful about. The fixes are tested against real LangGraph in [`tests/test_fixes.py`](tests/test_fixes.py).
@@ -62,6 +87,8 @@ Each comes with a fix, what it saves, and what to be careful about. The fixes ar
 ```
 stateweight fix
 ```
+
+Want to see the difference first? Press **Preview** on a finding: the lines shrink and the bill drops as they would after the fix. `stateweight fix --dry-run` prints the same for all of them. Neither touches your code.
 
 Your own Claude Code makes each fix on a separate branch. stateweight then replays the same conversations on the old and the new code, and keeps the fix only if every turn takes the same steps, sends the model the same prompts and ends with the same answers. On the demo:
 
@@ -76,6 +103,36 @@ Saved  51.6 KB -> 1.7 KB a turn
 
 Your working copy isn't touched: merge the branch or drop it. Prefer to edit by hand, or with another agent? `stateweight prove` checks your changes against the last commit the same way.
 
+## Put the proof on every pull request
+
+> ### 10 of 10 turns identical, state 85% lighter
+> Same answers, same way through the graph, same 20 prompts to the model.
+
+```yaml
+# .github/workflows/stateweight.yml
+name: State Weight
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt       # what your graph needs, but not your project itself
+      - uses: Routask-Research/stateweight@main    # or the commit you've checked
+```
+
+Commit the script it runs first: `git add -f stateweight-report/measure.py`. Each push updates the same comment.
+
+- **It only informs.** A change in behaviour is often the point of a pull request, so the job passes. Set `fail-on-change: "true"` to make it fail.
+- **The step that runs your code isn't given the token** that writes the comment. Pull requests from forks can't comment, so their result is in the job's summary.
+- **Use a fake model in `measure.py`**, or give the job a key: the old code calls the model once, and the rest is replayed. Keep `on: pull_request`; `pull_request_target` would hand your secrets to anyone's fork.
+
 ## See what it costs, and which step to blame
 
 ![The Cost page: dollars per 1,000 turns, by step, by model and by conversation](docs/images/cost.png)
@@ -84,9 +141,52 @@ The map marks the **costliest step**. The Cost page shows dollars per 1,000 turn
 
 Findings are ranked by what fixing them would cut from the bill. What they keep **stored** is shown apart, since most stored text never reaches the model.
 
+### What would caching save?
+
+```
+stateweight simulate
+```
+
+It replays the prompts you recorded against OpenAI's and Anthropic's caching rules, and shows dollars before and after. No model is called. On [TradingAgents](docs/case-studies/tradingagents/README.md) at 5 rounds:
+
+```
+                               read back     written   per 1,000 turns
+  As billed                       85,836     998,928           $131.89
+  As sent, replayed               23,183   1,063,468           $134.43    +2%
+  Without paid caching                 0           0           $114.46   -13%
+  Shared text first, at best     711,441     101,865            $93.97   -29%
+```
+
+The second row is the check: the rules alone come within 2% of the real bill. The last one is a ceiling, because it knows every later call. Measuring with a fake model? Add `--model gpt-5.6-luna` to price it as that one. The measurement keeps the length of each piece of a prompt and which pieces repeat, never the text.
+
 The Prompts page goes one level deeper: how much of each call came from which state key, and what's repeated word for word every time.
 
 ![The Prompts view: how much of each model call came from which state key](docs/images/prompts.png)
+
+## X-ray a checkpoint database
+
+```
+stateweight xray checkpoints.db
+stateweight xray --env DATABASE_URL
+```
+
+Which key fills the tables, and how much is old history? This is the database of the 5-round case study:
+
+```
+  On disk       21.4 MB
+  Threads       3, with 159 checkpoints. The biggest thread holds 5.5 MB
+  Old versions  95%, 19.8 MB: everything but the newest checkpoint of each thread
+
+  Key                                               size   share    copies    old
+  investment_debate_state                         9.2 MB     62%        90    96%
+  risk_debate_state                               2.7 MB     18%        90    90%
+```
+
+It reads LangGraph's SQLite and Postgres tables (`pip install "stateweight[postgres]"` for the second), and can't change them:
+
+- **Read-only.** SQLite is opened read-only, without creating files next to the database. Postgres is read in one read-only transaction that is rolled back. For more certainty, give it a role that may only read, or a replica.
+- **It stops by itself** after 30 seconds (`--timeout`), and opens at most 2,000 checkpoints to weigh the keys (`--rows`). Beyond that, it says the sizes are estimated.
+- **No values.** They're measured without being decoded, and thread ids are only counted.
 
 ## Already on LangSmith? Start there
 
@@ -150,6 +250,8 @@ stateweight open        the map: ask it questions, or connect LangSmith
 stateweight scan        what the source alone shows, without running anything
 stateweight fix         fix findings on a branch, keeping only what is proved identical
 stateweight prove       your own changes against the last commit
+stateweight simulate    what the provider's cache costs you, and could, without calling a model
+stateweight xray        what fills a checkpoint database, by key and by age
 stateweight compare     this measurement against the last one
 stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
 ```

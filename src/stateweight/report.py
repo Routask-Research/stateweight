@@ -139,5 +139,6 @@ def html(data: dict) -> str:
         f"{base64.b64encode((assets / 'fonts' / file).read_bytes()).decode()}) format(\"woff2\")}}"
         for family, file in (("Inter", "inter-latin-wght-normal.woff2"), ("JetBrains Mono", "jetbrains-mono-latin-wght-normal.woff2")))
     page = (assets / "viewer.html").read_text(encoding="utf-8")
+    data = {k: v for k, v in data.items() if k != "replay"}  # only the simulator needs it
     safe = json.dumps(ready(data), separators=(",", ":")).replace("<", "\\u003c")  # can't close the <script> tag
     return page.replace("/*FONTS*/", fonts, 1).replace("/*DATA*/", safe, 1)

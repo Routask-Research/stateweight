@@ -6,6 +6,8 @@ from __future__ import annotations
 import math
 import re
 
+from .fixes import lighter
+
 # Dollars per million tokens: input, read from the cache, output, and the prompt length above which the provider charges more.
 # Standard tier. Writing to the cache is 1.25x input on every model here that charges for it.
 SOURCES = "OpenAI's and Anthropic's price pages, read on 24 December 2026"
@@ -32,10 +34,14 @@ STORAGE = ("dead", "duplicate", "idle", "resave", "repeat", "overlap")  # their 
 _TOKENS = ("in", "out", "cached", "stored")
 
 
+def plain_name(model: str) -> str:
+    """A model's name without the provider in front or the date behind."""
+    return re.sub(r"-(\d{4}-\d\d-\d\d|\d{8}|latest)$", "", re.sub(r"^(openai|anthropic)/", "", model.lower()))
+
+
 def listed(model: str) -> dict | None:
     """The list price of a model, by its exact name. A provider in front and a date behind don't matter; anything else is another model."""
-    name = re.sub(r"^(openai|anthropic)/", "", model.lower())
-    name = re.sub(r"-(\d{4}-\d\d-\d\d|\d{8}|latest)$", "", name)
+    name = plain_name(model)
     if name not in LIST:
         return None
     into, read, out, long = LIST[name]
@@ -175,7 +181,9 @@ def ranked(data: dict, typed: dict | None = None) -> list[tuple[dict, float | No
 
 
 def ready(data: dict) -> dict:
-    """A profile with what's needed to put dollars on it. Works for profiles saved by older versions too."""
+    """A profile with what's needed to put dollars on it and to preview its fixes. Works for profiles saved by older versions too."""
+    if data.get("findings"):
+        data = {**data, "findings": [{**f, "left": lighter(f, data)} for f in data["findings"]]}
     if not data.get("cost"):
         return data
     cost = filled(data["cost"])

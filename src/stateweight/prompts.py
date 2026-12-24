@@ -10,7 +10,10 @@ import dataclasses
 import hashlib
 import json
 import re
+import time
 from typing import Any, Iterator
+
+from .caching import CACHED, outline
 
 RUN = 5            # this many words in a row, in the same order, is a match
 GAP = 6            # words between two matches of the same key that still belong to it (JSON's own keys, say)
@@ -37,6 +40,9 @@ class Prompt:
     cost_in: float | None = None
     cost_out: float | None = None
     seconds: float | None = None
+    parts: list[dict] = dataclasses.field(default_factory=list)  # its shape, for caching.py: digests and lengths
+    began: float | None = None     # when it was sent and answered, on any clock
+    ended: float | None = None
 
 
 def text_of(content: Any) -> str:
@@ -60,8 +66,8 @@ def _texts(value: Any) -> Iterator[str]:
             yield f"{call.get('name')} {json.dumps(call.get('args'), ensure_ascii=False, default=str)}"
 
 
-def from_http(path: str, body: bytes) -> tuple[str, str] | None:
-    """(text, tool descriptions) if this request is a call to a model."""
+def from_http(path: str, body: bytes) -> tuple[str, str, list] | None:
+    """(text, tool descriptions, messages) if this request is a call to a model."""
     if not ENDPOINTS.search(path.rstrip("/")):
         return None
     try:
@@ -70,8 +76,12 @@ def from_http(path: str, body: bytes) -> tuple[str, str] | None:
         return None
     if not isinstance(sent, dict):
         return None
-    parts = [sent[k] for k in ("system", "instructions", "systemInstruction", "system_instruction", "messages", "input", "contents", "prompt") if sent.get(k)]
-    return (text_of(parts), _tools(sent.get("tools"))) if parts else None
+    fixed = [sent[k] for k in ("system", "instructions", "systemInstruction", "system_instruction") if sent.get(k)]
+    said = [sent[k] for k in ("messages", "input", "contents", "prompt") if sent.get(k)]
+    if not fixed and not said:
+        return None
+    messages = [*({"role": "system", "content": f} for f in fixed), *said, *([CACHED] if sent.get("cache_control") else [])]
+    return text_of([*fixed, *said]), _tools(sent.get("tools")), messages
 
 
 def _tools(tools: Any) -> str:
@@ -116,10 +126,10 @@ def note_usage(prompt: Prompt, usage: Any, model: Any = None) -> None:
     prompt.model = model if isinstance(model, str) else prompt.model
 
 
-def measure(via: str, text: str, tools: str, state: dict[str, Any], keep: bool = False) -> Prompt:
+def measure(via: str, text: str, tools: str, state: dict[str, Any], keep: bool = False, sent: Any = None) -> Prompt:
     found = attribute(text, state)
     return Prompt(via, len(_plain(text)) + len(tools), len(tools), {k: n for k, (n, _) in found.items()},
-                  {k: d for k, (_, d) in found.items()}, text=f"{text}\n{tools}" if keep else "")
+                  {k: d for k, (_, d) in found.items()}, text=f"{text}\n{tools}" if keep else "", parts=outline(text if sent is None else sent, tools))
 
 
 def _plain(text: str) -> str:
@@ -248,13 +258,14 @@ def listener(told):
         def __init__(self) -> None:
             self.open: dict[Any, Prompt] = {}
 
-        def _start(self, text: str, run_id: Any, extra: dict) -> None:
-            prompt = told("langchain", text, _tools((extra.get("invocation_params") or {}).get("tools")))
+        def _start(self, text: str, run_id: Any, extra: dict, sent: Any = None) -> None:
+            asked = extra.get("invocation_params") or {}
+            prompt = told("langchain", text, _tools(asked.get("tools")), [sent, CACHED] if sent and asked.get("cache_control") else sent)
             if prompt:
                 self.open[run_id] = prompt
 
         def on_chat_model_start(self, serialized, messages, *, run_id, **kwargs):
-            self._start("\n".join(text_of(batch) for batch in messages), run_id, kwargs)
+            self._start("\n".join(text_of(batch) for batch in messages), run_id, kwargs, messages)
 
         def on_llm_start(self, serialized, prompts, *, run_id, **kwargs):
             self._start("\n".join(prompts), run_id, kwargs)
@@ -262,6 +273,7 @@ def listener(told):
         def on_llm_end(self, response, *, run_id, **kwargs):
             prompt = self.open.pop(run_id, None)
             if prompt:
+                prompt.ended = time.monotonic()
                 try:
                     message = response.generations[0][0].message
                     prompt.model = str(message.response_metadata.get("model_name") or "")
