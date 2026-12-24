@@ -54,6 +54,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--model", help="work it out as if this model had answered every call, like gpt-5.6-luna")
     p.add_argument("--apart", action="store_true", help="let no turn use what another turn stored, as when turns come hours apart")
     p.add_argument("--json", action="store_true", help="print the numbers as JSON")
+    p = sub.add_parser("xray", help="which key, and how much old history, fills a checkpoint database (only reads it)")
+    p.add_argument("database", nargs="?", help="a SQLite file, or a postgresql:// address")
+    p.add_argument("--env", metavar="NAME", help="take the address from this environment variable, so its password stays out of your shell history")
+    p.add_argument("--schema", help="the Postgres schema with LangGraph's tables (default: the connection's own)")
+    p.add_argument("--timeout", type=float, default=30, metavar="SECONDS", help="stop reading after this long (default: 30)")
+    p.add_argument("--rows", type=int, default=2000, help="the most checkpoints to open to weigh each key, spread evenly (default: 2000)")
+    p.add_argument("--json", action="store_true", help="print the numbers as JSON")
     p = sub.add_parser("check", help="fail when the last measurement is over budget")
     p.add_argument("folder", nargs="?", default=FOLDER)
     p.add_argument("--state", help="the most a conversation may hold, like 20KB")
@@ -85,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.command == "langsmith":
             return _langsmith(a)
+        if a.command == "xray":
+            return _xray(a)
         if a.command in ("prove", "fix"):
             return _prove(a) if a.command == "prove" else _fix(a)
         folder = Path(a.folder)
@@ -186,6 +195,21 @@ def _settings(file: str | None) -> dict[str, str]:
                 quoted = value[:1] in ("'", '"') and value.find(value[0], 1)
                 found[name.strip()] = value[1:quoted] if quoted and quoted > 0 else value.split(" #")[0].strip()
     return found
+
+
+def _xray(a: argparse.Namespace) -> int:
+    import os
+
+    from .xray import describe, inspect
+
+    if bool(a.database) == bool(a.env):
+        raise ValueError("give a SQLite file or a postgresql:// address, or --env with the variable that holds one")
+    target = a.database or os.environ.get(a.env, "")
+    if not target:
+        raise ValueError(f"{a.env} isn't set")
+    found = inspect(target, timeout=a.timeout, rows=a.rows, schema=a.schema)
+    print(json.dumps(found, indent=1) if a.json else describe(found))
+    return 0
 
 
 def _langsmith(a: argparse.Namespace) -> int:

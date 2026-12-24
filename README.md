@@ -109,6 +109,31 @@ The Prompts page goes one level deeper: how much of each call came from which st
 
 ![The Prompts view: how much of each model call came from which state key](docs/images/prompts.png)
 
+## X-ray a checkpoint database
+
+```
+stateweight xray checkpoints.db
+stateweight xray --env DATABASE_URL
+```
+
+Which key fills the tables, and how much is old history? This is the database of the 5-round case study:
+
+```
+  On disk       21.4 MB
+  Threads       3, with 159 checkpoints. The biggest thread holds 5.5 MB
+  Old versions  95%, 19.8 MB: everything but the newest checkpoint of each thread
+
+  Key                                               size   share    copies    old
+  investment_debate_state                         9.2 MB     62%        90    96%
+  risk_debate_state                               2.7 MB     18%        90    90%
+```
+
+It reads LangGraph's SQLite and Postgres tables (`pip install "stateweight[postgres]"` for the second), and can't change them:
+
+- **Read-only.** SQLite is opened read-only, without creating files next to the database. Postgres is read in one read-only transaction that is rolled back. For more certainty, give it a role that may only read, or a replica.
+- **It stops by itself** after 30 seconds (`--timeout`), and opens at most 2,000 checkpoints to weigh the keys (`--rows`). Beyond that, it says the sizes are estimated.
+- **No values.** They're measured without being decoded, and thread ids are only counted.
+
 ## Already on LangSmith? Start there
 
 ```
@@ -172,6 +197,7 @@ stateweight scan        what the source alone shows, without running anything
 stateweight fix         fix findings on a branch, keeping only what is proved identical
 stateweight prove       your own changes against the last commit
 stateweight simulate    what the provider's cache costs you, and could, without calling a model
+stateweight xray        what fills a checkpoint database, by key and by age
 stateweight compare     this measurement against the last one
 stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
 ```
