@@ -64,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name, help=text)
         if name == "fix":
             p.add_argument("ids", nargs="*", metavar="FINDING", help="like dead:debug_info (default: all that matter)")
+            p.add_argument("--dry-run", action="store_true", help="only estimate what each fix would change, from the last measurement")
             p.add_argument("--test", metavar="COMMAND", help="also run your tests after each fix, like \"pytest -q\"")
             p.add_argument("--model", help="the Claude model that edits")
         else:
@@ -152,6 +153,14 @@ def _scan(root: str) -> int:
     from .static import check
 
     rows = [r for r in check(root) if r["unread"] or r["handed_back"] or r["untrimmed"]]
+    doubling = [h for r in rows for h in r["handed_back"] if h["doubles"]]
+    if doubling:
+        print("\nLISTS THAT DOUBLE THEMSELVES (fix these first)")
+        for h in {(h["file"], h["line"]): h for h in doubling}.values():
+            many = len(h["doubles"]) > 1
+            print(f"  {h['file']}:{h['line']}  {', '.join(h['doubles'])}\n    {h['node']} returns the whole state ({h['how']}). LangGraph appends the returned "
+                  f"{'lists' if many else 'list'} to the old {'ones' if many else 'one'}, so {'they double' if many else 'it doubles'} every time this step runs.\n"
+                  f"    Fix: return only the keys {h['node']} changes.")
     if rows:
         print("\nWORTH A LOOK (from the source alone; run the graph to see what it costs)")
     for r in rows[:20]:
@@ -159,8 +168,7 @@ def _scan(root: str) -> int:
         for k, w in r["unread"].items():
             print(f"    nothing here reads {k} by name; written at {w['file']}:{w['line']}")
         for h in r["handed_back"]:
-            print(f"    {h['node']} hands the whole state back ({h['how']}) at {h['file']}:{h['line']}"
-                  + (f", which appends {', '.join(h['doubles'])} to itself" if h["doubles"] else ""))
+            print(f"    {h['node']} hands the whole state back ({h['how']}) at {h['file']}:{h['line']}" + (", see above" if h["doubles"] else ""))
         if r["untrimmed"]:
             print(f"    {r['untrimmed']} is appended to, and nothing here trims it")
     return 0
@@ -228,10 +236,13 @@ def _prove(a: argparse.Namespace) -> int:
 
 
 def _fix(a: argparse.Namespace) -> int:
-    from .fix import fix
+    from .fix import fix, preview
     from .prove import weights
 
     root = Path(a.root)
+    if a.dry_run:
+        print(preview(json.loads((root / a.folder / "profile.json").read_text(encoding="utf-8")), a.ids))
+        return 0
     found = fix(root, root / a.folder, a.ids, script=a.script, tests=a.test, model=a.model, say=lambda t: print(t, flush=True))
     before, after, skipped = found.pop("before"), found.pop("after"), found.pop("skipped")
     if skipped:

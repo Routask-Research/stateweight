@@ -8,7 +8,8 @@ from test_recorder import S, chain
 from test_viewer import viewer  # noqa: F401  (the page does the same sums)
 
 from stateweight import money, weigh
-from stateweight.fixes import findings
+from stateweight.__main__ import main
+from stateweight.fixes import findings, lighter
 from stateweight.report import summary
 
 CASES = Path(__file__).parent.parent / "docs" / "case-studies"
@@ -139,3 +140,25 @@ def test_langsmiths_own_price_is_kept():
     ready = money.ready(data)
     assert money.dollars(ready["cost"]) == cost["in"] / 1e6
     assert money.cut(ready["findings"][2], ready) is None  # an old profile doesn't say which model those steps used
+
+
+def test_a_preview_says_what_a_fix_leaves_without_touching_anything(tmp_path, capsys, monkeypatch):
+    data = load(STUDIES[0])
+    left = {f["id"]: f["left"] for f in money.ready(data)["findings"]}
+    size = {k["name"]: k["size"] for k in data["keys"]}
+    saves = {f["id"]: f["saves"] for f in data["findings"]}
+    assert abs(size["risk_debate_state"] * (1 - left["repeat:risk_debate_state"]["risk_debate_state"]) - saves["repeat:risk_debate_state"]) < 20
+    assert left["cache:unread"] == left["resent:within-a-run"] == {}       # they change prompts, not the state
+    assert lighter({"kind": "growth"}, data) is None                       # it depends on how much you'd keep
+    assert lighter({"kind": "dead", "keys": ["a", "b"], "saves": 9, "saves_what": "of state per conversation"}, data) == {"a": 0, "b": 0}
+
+    (tmp_path / "stateweight-report").mkdir()
+    (tmp_path / "stateweight-report" / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr("subprocess.run", lambda *a, **k: pytest.fail("a dry run starts nothing"))
+    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: pytest.fail("a dry run starts nothing"))
+    before = sorted(p.name for p in tmp_path.rglob("*"))
+    assert main(["fix", "--dry-run", "--root", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "Nothing was run or edited" in said and "$132 -> $112 per 1,000 turns" in said and "257 KB -> 204 KB" in said and "don't add them up" in said
+    assert sorted(p.name for p in tmp_path.rglob("*")) == before
+    assert main(["fix", "nope", "--dry-run", "--root", str(tmp_path)]) == 2

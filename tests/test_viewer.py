@@ -262,3 +262,24 @@ def test_both_sides_can_be_put_away(viewer):
     said = viewer("""const has = (c) => document.body.classList.contains(c), out = []; $('b-side').onclick(); out.push(has('nopanel')); $('b-dock').onclick(); out.push(has('nodock')); pickNode('Trader'); out.push(has('nopanel'));
       $('b-dock').onclick(); out.push(has('nodock')); return out;""")
     assert said == [True, True, False, False]  # picking a step brings its panel back
+
+
+def test_previewing_a_fix_thins_the_lines_and_shows_the_bill(viewer):
+    probe = """
+      const width = () => L.chains.map((c, i) => parseFloat(edgeEls[i].children[0].style.strokeWidth)), f = (id) => D.findings.find((x) => x.id === id);
+      const card = (x) => findingCard(x), was = width(), listed = $('keys').innerHTML;
+      preview(f('repeat:risk_debate_state')); const state = { width: width(), note: card(S.preview), on: S.preview.id, hash: location.hash, keys: $('keys').innerHTML };
+      preview(f('cache:unread')); const cache = { width: width(), note: card(S.preview) };
+      preview(f('cache:unread')); return { was, state, cache, off: S.preview, after: width(), same: $('keys').innerHTML === listed };"""
+    got = viewer(probe)
+    assert all(b <= a for a, b in zip(got["was"], got["state"]["width"])) and sum(b < a for a, b in zip(got["was"], got["state"]["width"])) >= 4
+    assert "257 KB → 204 KB" in got["state"]["note"] and "stays $132" in got["state"]["note"] and "no code was changed" in got["state"]["note"]
+    assert "With the fix (estimate)" in got["state"]["keys"] and "204 KB" in got["state"]["keys"]
+    assert got["cache"]["width"] == got["was"] and "$132 → $112 per 1,000 turns" in got["cache"]["note"] and "stays 257 KB" in got["cache"]["note"]
+    assert got["off"] is None and got["after"] == got["was"] and got["same"]
+
+
+def test_no_preview_where_there_is_nothing_to_show(viewer):
+    data = json.loads(ROUNDS.read_text(encoding="utf-8"))
+    data["findings"][0] = {**data["findings"][0], "kind": "growth"}
+    assert viewer("return D.findings.map((f) => canPreview(f));", data) == [False, True, True, True]

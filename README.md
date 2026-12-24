@@ -53,6 +53,7 @@ Pick a key to follow it. Green: on its way to a step that reads it. Red: nobody 
 | **Holds its own text twice** | A transcript kept whole, by speaker, and as the latest reply |
 | **Two keys that say the same** | The same document in two formats |
 | **Looked up again, same answer** | A step that repeats a lookup the state already answers |
+| **A list that doubles itself** | `return {**state, ...}` with an `operator.add` list appends the list to itself. `stateweight scan` finds it without running anything |
 | **Cached but never read back** | You pay to write the cache, and no later call uses it |
 
 Each comes with a fix, what it saves, and what to be careful about. The fixes are tested against real LangGraph in [`tests/test_fixes.py`](tests/test_fixes.py).
@@ -62,6 +63,8 @@ Each comes with a fix, what it saves, and what to be careful about. The fixes ar
 ```
 stateweight fix
 ```
+
+Want to see the difference first? Press **Preview** on a finding: the lines shrink and the bill drops as they would after the fix. `stateweight fix --dry-run` prints the same for all of them. Neither touches your code.
 
 Your own Claude Code makes each fix on a separate branch. stateweight then replays the same conversations on the old and the new code, and keeps the fix only if every turn takes the same steps, sends the model the same prompts and ends with the same answers. On the demo:
 

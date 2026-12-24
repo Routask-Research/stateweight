@@ -384,6 +384,20 @@ def _overlaps(data: dict) -> list[dict]:
     return out
 
 
+def lighter(f: dict, data: dict) -> dict[str, float] | None:
+    """What a finding's fix would leave of each key it changes, from 0 (gone) to 1, for previews. Nothing in it: the state stays as it is.
+
+    None: these runs can't say, because it depends on how much you'd keep."""
+    if f["kind"] in ("growth", "idle", "again"):
+        return None
+    if f["saves_what"] != "of state per conversation" or not f["saves"]:
+        return {}
+    if f["kind"] == "dead":
+        return dict.fromkeys(f["keys"], 0.0)
+    size = next((k["size"] for k in data["keys"] if k["name"] == f["keys"][0]), 0)  # of two keys that say the same, the smaller comes first
+    return {f["keys"][0]: round(max(0.0, 1 - f["saves"] / size), 4)} if size else {}
+
+
 def _prompt(f: dict, data: dict) -> str:
     """A ready-to-paste request for a coding agent."""
     where = {n["id"]: n["source"] for n in data["nodes"]}

@@ -44,7 +44,7 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .btn { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 500; font-size: 13px; transition: background .2s, color .2s; }
 .btn:hover, .btn.on { background: rgba(var(--ink),.08); color: var(--text); }
 .btn.icon { width: 36px; padding: 0; justify-content: center; }
-.btn.soft { background: rgba(var(--ink),.06); color: var(--text); height: 32px; padding: 0 12px; font-size: 12.5px; } .btn.soft:hover { background: rgba(var(--ink),.11); }
+.card .row .btn { padding: 0 10px; } .btn.soft { background: rgba(var(--ink),.06); color: var(--text); height: 32px; padding: 0 12px; font-size: 12.5px; } .btn.soft:hover { background: rgba(var(--ink),.11); }
 .btn.primary { background: var(--on); color: var(--on-text); height: 32px; padding: 0 12px; font-size: 12.5px; }
 .badge { min-width: 17px; height: 17px; border-radius: 99px; padding: 0 5px; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; background: var(--bad); color: var(--on-text); }
 .seg { display: flex; padding: 3px; border-radius: 99px; background: var(--raise); }
@@ -358,10 +358,12 @@ const unknownAhead = (id, k) => K[k]?.status !== 'dead' && [...reach[id]].some((
 const carriedInto = (id) => id === END ? finals : N[id]?.carried || {};
 const wastedAt = (id) => id === END ? Object.fromEntries(D.keys.filter((k) => k.waste).map((k) => [k.name, k.size])) : N[id]?.wasted || {};
 const heaviest = Math.max(1, ...ids.map((i) => sum(carriedInto(i))));
+const lite = (sizes) => S.preview ? Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, v * (S.preview.left[k] ?? 1)])) : sizes;  // as if the fix being previewed was made
+const wasteLeft = (wasted, all) => S.preview ? Object.fromEntries(Object.entries(wasted).map(([k, v]) => [k, Math.max(0, v - (all[k] || 0) * (1 - (S.preview.left[k] ?? 1)))])) : wasted;
 const thick = (n) => n ? 2.5 + 15 * Math.sqrt(n / heaviest) : 1.5;
 
 /* ---------- drawing ---------- */
-const S = { view: 'map', keys: [], node: null, finding: null, named: [], panel: 'waste', step: null, turn: 0, zoom: { x: 0, y: 0, k: 1 } };
+const S = { view: 'map', keys: [], node: null, finding: null, named: [], panel: 'waste', preview: null, step: null, turn: 0, zoom: { x: 0, y: 0, k: 1 } };
 const NAMES = { [START]: 'Start', [END]: 'End' };
 const ICON = { load: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', read: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>', fork: '<path d="M6 4v6a4 4 0 0 0 4 4h8M14 10l4 4-4 4"/>', box: '<rect x="4" y="4" width="16" height="16" rx="4"/>' };
 function nodeCard(n, i) {
@@ -394,12 +396,12 @@ function tagsFor(id, keys) {
   if (!t.length && has) t.push(n.opaque ? ['Unknown', '--text-3', 't-unknown'] : ['Carried, not read', '--bad', 't-bad']); return t;
 }
 function paint() {
-  const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node, named = S.finding ? S.finding.nodes : S.named;
+  const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node, named = S.preview ? [] : S.finding ? S.finding.nodes : S.named;
   document.querySelectorAll('.node[data-n]').forEach((el) => {
     const id = el.dataset.n, n = N[id]; el.className = 'node' + (n ? '' : ' end');
     if (!n) return;
-    const carried = step && step.node === id ? step.carried : n.carried, total = sum(carried), show = tracing ? keys.reduce((a, k) => a + (carried[k] || 0), 0) : total;
-    const reads = Object.keys(carried).filter((k) => step && step.node === id ? step.reads.includes(k) || step.routes_on.includes(k) : readsAt(id, k)), used = reads.reduce((a, k) => a + carried[k], 0), waste = sum(n.wasted);
+    const carried = lite(step && step.node === id ? step.carried : n.carried), total = sum(carried), show = tracing ? keys.reduce((a, k) => a + (carried[k] || 0), 0) : total;
+    const reads = Object.keys(carried).filter((k) => step && step.node === id ? step.reads.includes(k) || step.routes_on.includes(k) : readsAt(id, k)), used = reads.reduce((a, k) => a + carried[k], 0), waste = sum(wasteLeft(n.wasted, n.carried));
     const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : n.opaque ? '--text-3' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
     el.querySelector('.bar').innerHTML = seg.map(([v, c]) => `<i style="width:${total ? Math.max(0, v) / total * 100 : 0}%;background:${c ? `var(${c})` : 'rgba(var(--ink),.2)'}"></i>`).join('');
     const names = tracing ? '' : reads.length ? 'Reads ' + reads.join(', ') : n.opaque ? 'What it reads is unknown' : n.whole ? 'Copies the whole state' : 'Reads nothing';
@@ -414,8 +416,8 @@ function paint() {
     if (step) el.classList.add(step.node === id ? 'now' : 'off');
   });
   document.querySelectorAll('#edges g[data-e]').forEach((g) => {
-    const { e } = L.chains[g.dataset.e], carried = carriedInto(e.to), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
-    let total = sum(carried), bad = sum(wastedAt(e.to));
+    const { e } = L.chains[g.dataset.e], carried = lite(carriedInto(e.to)), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
+    let total = sum(carried), bad = sum(wasteLeft(wastedAt(e.to), carriedInto(e.to)));
     if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); const unread = keys.filter((k) => carried[k] && !readAhead(e.to, k)), weight = (ks) => ks.reduce((a, k) => a + carried[k], 0), unknown = weight(unread.filter((k) => unknownAhead(e.to, k))); bad = weight(unread) - unknown; if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else if (bad * 2 > total) g.classList.add('bad'); else if ((bad + unknown) * 2 <= total) g.classList.add('good'); }
     drawLine(g, L.routes[g.dataset.e], thick(total)); pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
     if (step) g.classList.toggle('off', !(e.to === step.node));
@@ -435,8 +437,8 @@ function paintKeys(step) {
       || `<div class="hd"><span>No key or step is called “${esc($('find').value.trim())}”</span></div>`;
     bindKeys($('keys')); return;
   }
-  const sizes = step ? { ...step.carried, ...Object.fromEntries(Object.entries(step.writes).map(([k, w]) => [k, w.size])) } : finals, max = Math.max(1, ...Object.values(finals), ...Object.values(sizes));
-  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : N[step.node]?.opaque && step.carried[k.name] ? '<em style="--c:var(--text-3)">unknown</em>' : '';
+  const sizes = step ? { ...step.carried, ...Object.fromEntries(Object.entries(step.writes).map(([k, w]) => [k, w.size])) } : lite(finals), max = Math.max(1, ...Object.values(finals), ...Object.values(sizes));
+  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : S.preview ? 'With the fix (estimate)' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : N[step.node]?.opaque && step.carried[k.name] ? '<em style="--c:var(--text-3)">unknown</em>' : '';
     return keyRow(k.name, sizes[k.name] || 0, max, m, S.keys.length ? (S.keys.includes(k.name) ? 'on' : 'off') : step && !m ? 'off' : ''); }).join('');
   bindKeys($('keys'));
 }
@@ -465,9 +467,15 @@ function worth(f) {                             // what it cuts from the bill, a
     + (f.saves >= 100 ? pill(`${kb(f.saves)} stored${f.kind === 'resave' ? ' again each turn' : ''}`) : '');
 }
 const todo = (fs, title = 'What to do') => { const rows = ranked(fs.filter((f) => !isAside(f))); return rows.length ? `<h3>${title}</h3>${rows.filter((f) => cutOf(f) >= .005).length > 1 ? '<p style="font-size:12.5px">These overlap: fixing one makes the others smaller, so don’t add them up.</p>' : ''}${rows.map(findingCard).join('')}` : ''; };
+const lessState = (f) => D.keys.reduce((a, k) => a + k.size * (1 - (f.left?.[k.name] ?? 1)), 0);
+const canPreview = (f) => !!f.left && (lessState(f) >= 1 || cutOf(f) >= .005);  // otherwise there's nothing to see
+function previewNote(f) {                       // the map shows the state's side of it; this adds the bill
+  const s = D.state.size, off = lessState(f), less = cutOf(f), bill = known() && C ? money(C) / C.turns * 1000 : null;
+  return `<div class="note" style="margin:9px 0 0"><b>With this fix, about</b>State ${off >= 1 ? `${kb(s)} → ${kb(s - off)}` : `stays ${kb(s)}`} a conversation.${bill === null ? '' : less >= .005 ? ` ${usd(bill)} → ${f.bill.most ? 'at best ' : ''}${usd(Math.max(0, bill - less))} per 1,000 turns.` : less === null ? ' Its effect on the bill is unknown.' : ` The model bill stays ${usd(bill)}.`} Worked out from these runs: no code was changed.</div>`;
+}
 function findingCard(f) {
   return `<div class="card ${S.finding === f ? 'on' : ''}" style="--c:var(${SEV[f.severity]})"><div class="t"><span>${rich(f.title)}</span></div><div class="d">${rich(f.detail)}</div><div class="row" style="margin-bottom:9px">${worth(f)}</div>${f.note ? `<div class="note"><b>From reading your code</b>${rich(f.note)}</div>` : ''}
-  <div class="row"><button class="btn primary" data-show="${esc(f.id)}">Show on map</button><button class="btn soft" data-fix="${esc(f.id)}">Fix with Claude</button></div>
+  <div class="row"><button class="btn primary" data-show="${esc(f.id)}">Show on map</button>${canPreview(f) ? `<button class="btn soft" data-preview="${esc(f.id)}" title="See the map and the bill as if this was fixed. An estimate: no code is changed" aria-pressed="${S.preview === f}">${S.preview === f ? 'Stop' : 'Preview'}</button>` : ''}<button class="btn soft" data-fix="${esc(f.id)}">Fix with Claude</button></div>${S.preview === f ? previewNote(f) : ''}
   <details><summary>How to fix it</summary><b style="display:block;margin-top:9px">${rich(f.fix.title)}</b><ol>${f.fix.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ol>${f.fix.snippet ? code(f.fix.snippet) : ''}${f.fix.careful ? `<div class="careful">${rich(f.fix.careful)}</div>` : ''}</details>
   <details class="nope"><summary>Not a problem</summary><form data-aside="${esc(f.id)}"><input name="why" required maxlength="200" placeholder="Why not?" aria-label="Why this isn’t a problem"><button class="btn soft">Put aside</button></form></details></div>`;
 }
@@ -604,16 +612,18 @@ function bindPanel(p) {
   p.querySelectorAll('[data-link]').forEach((b) => b.onclick = () => window.stateweightConnect());
   p.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(D.enough.checks.find((c) => c.id === b.dataset.copy).copy));
   p.querySelectorAll('[data-show]').forEach((b) => b.onclick = () => showFinding(D.findings.find((f) => f.id === b.dataset.show)));
+  p.querySelectorAll('[data-preview]').forEach((b) => b.onclick = () => preview(D.findings.find((f) => f.id === b.dataset.preview)));
   p.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => copy(D.findings.find((f) => f.id === b.dataset.fix).prompt));
   p.querySelectorAll('[data-what]').forEach((b) => b.onclick = () => { select({ keys: D.hypotheticals[b.dataset.what].keys.filter((k) => K[k]), node: S.node, panel: S.panel }); view('map'); paint(); });
 }
 const redraw = () => S.view === 'sizes' ? drawSizes() : S.view === 'prompts' ? drawPrompts() : S.view === 'cost' ? drawCost() : fit(true);
 function openPanel(yes) { document.body.classList.toggle('nopanel', !yes); $('b-waste').classList.toggle('on', yes && S.panel !== 'check'); $('b-check').classList.toggle('on', yes && S.panel === 'check'); }
-const select = (what) => Object.assign(S, { keys: [], node: null, finding: null, named: [], panel: 'waste' }, what);
+const select = (what) => Object.assign(S, { keys: [], node: null, finding: null, named: [], panel: 'waste', preview: null }, what);
 function openCheck() { stop(); select({ panel: 'check' }); openPanel(true); drawPanel(); paint(); }
 function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); select({ keys: [k], panel: 'key' }); openPanel(true); drawPanel(); paint(); }
 function pickNode(n) { stop(); select({ node: n, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
 function showFinding(f) { stop(); select({ keys: f.keys, finding: f }); view('map'); drawPanel(true); $('panel').querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); paint(); }
+function preview(f) { const off = S.preview === f; stop(); select(off ? {} : { finding: f, preview: f }); view('map'); drawPanel(true); $('panel').querySelector('.card.on .note')?.scrollIntoView({ block: 'nearest' }); paint(); }
 function reset() { select(); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
 async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Copied. Paste it into Claude Code or Codex.'); }
 let toastTimer; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
