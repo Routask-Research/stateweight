@@ -53,3 +53,37 @@ def test_the_ask_bar_sends_the_prices_typed_in_cost(viewer):
     server = {"token": "t", "claude": True}
     assert viewer(ask, server=server, stored=stored) == [{"question": "how much?", "session": None, "prices": {"gpt-6-luna": {"in": .1, "out": .6}}}]
     assert viewer(ask, server=server)[0]["prices"] == {}
+
+
+ANALYSTS = {"Fundamentals Analyst", "Market Analyst", "News Analyst", "Sentiment Analyst"}
+
+
+def test_a_step_nobody_can_see_into_is_unknown_not_unread(viewer):
+    said = viewer("""pickKey('trade_date');
+      const tags = Object.fromEntries(D.nodes.map((n) => [n.id, [n.opaque, nodeEls[n.id].className, nodeEls[n.id].parts['.tags'].innerHTML, nodeEls[n.id].parts['.bar'].innerHTML]]));
+      const lines = L.chains.map((c, i) => [c.e.from, c.e.to, edgeEls[i].className]); return { tags, lines, panel: $('panel').innerHTML };""")
+    unseen = {n: t for n, t in said["tags"].items() if t[0]}
+    assert set(unseen) == ANALYSTS
+    for _, name, tag, bar in unseen.values():
+        assert "t-unknown" in name and ">Unknown<" in tag and "--text-3" in tag and "--bad" not in tag + bar and "not read" not in tag
+    unread = [n for n, t in said["tags"].items() if "Carried, not read" in t[2]]
+    assert unread and not ANALYSTS & set(unread)
+    assert f"Carried unread through <b>{len(unread)}</b> step" in said["panel"] and "Unknown in <b>4</b> steps" in said["panel"]
+    assert not [line for line in said["lines"] if line[1] in ANALYSTS and "bad" in line[2]]  # red says nobody ahead reads it
+
+
+def test_replay_says_unknown_too(viewer):
+    said = viewer("""startReplay(); const out = {};
+      D.trace[0].steps.forEach((s, i) => { S.step = i; replay(); out[s.node] = [$('play').innerHTML, $('keys').innerHTML]; }); return out;""")
+    for step, (words, keys) in said.items():
+        assert ("What it reads is unknown." in words) == (step in ANALYSTS) and (">unknown</em>" in keys) == (step in ANALYSTS)
+        assert "reads nothing" not in words or step not in ANALYSTS
+
+
+def test_a_key_nobody_reads_is_still_red(viewer):
+    data = json.loads(ROUNDS.read_text(encoding="utf-8"))
+    next(k for k in data["keys"] if k["name"] == "trade_date").update(status="dead", read_by=[])
+    for n in data["nodes"]:
+        n["reads"] = [k for k in n["reads"] if k != "trade_date"]
+    lines = viewer("pickKey('trade_date'); return L.chains.map((c, i) => [c.e.to, edgeEls[i].className]);", data)
+    assert all("bad" in name for to, name in lines if to in ANALYSTS)

@@ -75,6 +75,7 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .node.t-good { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--good) 75%, transparent), 0 0 34px -12px var(--good); }
 .node.t-info { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--info) 75%, transparent); }
 .node.t-warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 75%, transparent), 0 0 34px -12px var(--warn); }
+.node.t-unknown { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-3) 75%, transparent); }
 .node.now { box-shadow: 0 0 0 2px var(--on), 0 0 0 8px rgba(var(--ink),.08); }
 .node.end { width: 96px; height: 38px; border-radius: 99px; padding: 0; align-items: center; justify-content: center; background: var(--raise); color: var(--text-2); font-weight: 500; font-size: 13px; }
 .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
@@ -318,6 +319,7 @@ const reach = {};
 ids.forEach((i) => { const seen = new Set(), go = [i]; while (go.length) { const x = go.pop(); if (seen.has(x)) continue; seen.add(x); go.push(...out[x]); } reach[i] = seen; });
 const readsAt = (id, k) => N[id] && (N[id].reads.includes(k) || N[id].routes_on.includes(k));
 const readAhead = (id, k) => K[k]?.status === 'output' || [...reach[id]].some((x) => readsAt(x, k));
+const unknownAhead = (id, k) => K[k]?.status !== 'dead' && [...reach[id]].some((x) => N[x]?.opaque && N[x].carried[k]);  // a step nobody can see into may read it
 const carriedInto = (id) => id === END ? finals : N[id]?.carried || {};
 const wastedAt = (id) => id === END ? Object.fromEntries(D.keys.filter((k) => k.waste).map((k) => [k.name, k.size])) : N[id]?.wasted || {};
 const heaviest = Math.max(1, ...ids.map((i) => sum(carriedInto(i))));
@@ -346,7 +348,7 @@ function tagsFor(id, keys) {
   const n = N[id]; if (!n) return [];
   const put = keys.some((k) => n.writes[k] && n.writes[k].times > n.writes[k].same), again = keys.filter((k) => n.writes[k]?.same), read = keys.some((k) => readsAt(id, k)), has = keys.some((k) => n.carried[k]);
   const t = []; if (put) t.push(['Put in here', '--info', 't-info']); if (again.length) t.push(['Saved again', '--warn', 't-warn']); if (read) t.push(['Read here', '--good', 't-good']);
-  if (!t.length && has) t.push(['Carried, not read', '--bad', 't-bad']); return t;
+  if (!t.length && has) t.push(n.opaque ? ['Unknown', '--text-3', 't-unknown'] : ['Carried, not read', '--bad', 't-bad']); return t;
 }
 function paint() {
   const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node;
@@ -355,7 +357,7 @@ function paint() {
     if (!n) return;
     const carried = step && step.node === id ? step.carried : n.carried, total = sum(carried), show = tracing ? keys.reduce((a, k) => a + (carried[k] || 0), 0) : total;
     const reads = Object.keys(carried).filter((k) => step && step.node === id ? step.reads.includes(k) || step.routes_on.includes(k) : readsAt(id, k)), used = reads.reduce((a, k) => a + carried[k], 0), waste = sum(n.wasted);
-    const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
+    const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : n.opaque ? '--text-3' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
     el.querySelector('.bar').innerHTML = seg.map(([v, c]) => `<i style="width:${total ? Math.max(0, v) / total * 100 : 0}%;background:${c ? `var(${c})` : 'rgba(var(--ink),.2)'}"></i>`).join('');
     const names = tracing ? '' : reads.length ? 'Reads ' + reads.join(', ') : n.opaque ? 'What it reads is unknown' : n.whole ? 'Copies the whole state' : 'Reads nothing';
     el.querySelector('.desc').textContent = tracing ? `${kb(show)} of the ${kb(total)} it receives` : n.summary || names; el.querySelector('.desc').title = n.summary || names;
@@ -370,7 +372,7 @@ function paint() {
   document.querySelectorAll('#edges g[data-e]').forEach((g) => {
     const { e } = L.chains[g.dataset.e], carried = carriedInto(e.to), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
     let total = sum(carried), bad = sum(wastedAt(e.to));
-    if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); bad = keys.reduce((a, k) => a + (carried[k] && !readAhead(e.to, k) ? carried[k] : 0), 0); if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else g.classList.add(bad * 2 > total ? 'bad' : 'good'); }
+    if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); const unread = keys.filter((k) => carried[k] && !readAhead(e.to, k)), weight = (ks) => ks.reduce((a, k) => a + carried[k], 0), unknown = weight(unread.filter((k) => unknownAhead(e.to, k))); bad = weight(unread) - unknown; if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else if (bad * 2 > total) g.classList.add('bad'); else if ((bad + unknown) * 2 <= total) g.classList.add('good'); }
     pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
     if (step) g.classList.toggle('off', !(e.to === step.node));
   });
@@ -380,7 +382,7 @@ function paint() {
 function keyRow(name, size, max, extra = '', cls = '') { const k = K[name]; if (!k) return ''; return `<button class="key ${cls}" data-k="${esc(name)}" style="${color(k)}" title="${esc(k.summary || STATUS[look(k)][1])}"><b>${esc(name)}</b><span>${extra}${kb(size)}</span><span class="bar"><i style="width:${size / max * 100}%;background:var(--c)"></i></span></button>`; }
 function paintKeys(step) {
   const sizes = step ? { ...step.carried, ...Object.fromEntries(Object.entries(step.writes).map(([k, w]) => [k, w.size])) } : finals, max = Math.max(1, ...Object.values(finals), ...Object.values(sizes));
-  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : '';
+  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : N[step.node]?.opaque && step.carried[k.name] ? '<em style="--c:var(--text-3)">unknown</em>' : '';
     return keyRow(k.name, sizes[k.name] || 0, max, m, S.keys.length ? (S.keys.includes(k.name) ? 'on' : 'off') : step && !m ? 'off' : ''); }).join('');
   bindKeys($('keys'));
 }
@@ -475,11 +477,11 @@ function wastePanel() {
   h += `<h3>How this was measured</h3><p style="font-size:12.5px">${r.turns} turn${r.turns > 1 ? 's' : ''} in ${r.conversations} conversation${r.conversations > 1 ? 's' : ''}, reaching ${r.nodes_ran} of ${r.nodes_total} nodes. ${r.failed ? `<b>${r.failed} turn${r.failed > 1 ? 's' : ''} failed part-way</b>, so what comes after isn’t measured. ` : ''}${r.searched_code ? `Unused keys were checked against ${r.files} code file${r.files > 1 ? 's' : ''}.` : 'The project’s code wasn’t searched, so nothing is called unused for certain.'} ${D.source?.kind === 'langsmith' ? `Read from LangSmith traces, not a live run. Sizes come from the traces. ${D.source.code ? 'Who reads each key is worked out from the code, so a step may be shown reading a key it only reads sometimes.' : 'Traces don’t say who reads each key.'} ` : ''}Saver: ${esc(D.saver.name || 'none')}. This page holds key names and sizes, never values.</p>${legend()}`;
   return h;
 }
-const legend = () => `<h3>Reading the map</h3><div class="legend"><div><i style="--c:var(--pipe)"></i>State moving between steps: thicker is heavier</div><div><i style="--c:var(--bad)"></i>Waste, or a key nobody ahead will read</div><div><i style="--c:var(--good)"></i>On its way to a step that reads it</div>${dearest() ? '<div><i style="--c:var(--dear)"></i>The step that spends the most on the model</div>' : ''}</div>`;
+const legend = () => `<h3>Reading the map</h3><div class="legend"><div><i style="--c:var(--pipe)"></i>State moving between steps: thicker is heavier</div><div><i style="--c:var(--bad)"></i>Waste, or a key nobody ahead will read</div><div><i style="--c:var(--good)"></i>On its way to a step that reads it</div>${D.nodes.some((n) => n.opaque) ? '<div><i style="--c:var(--text-3)"></i>Unknown: stateweight can’t see into that step</div>' : ''}${dearest() ? '<div><i style="--c:var(--dear)"></i>The step that spends the most on the model</div>' : ''}</div>`;
 function keyPanel(k) {
-  const fs = D.findings.filter((f) => f.keys.includes(k.name)), carriers = D.nodes.filter((n) => n.carried[k.name] && !readsAt(n.id, k.name)).length;
+  const fs = D.findings.filter((f) => f.keys.includes(k.name)), unread = D.nodes.filter((n) => n.carried[k.name] && !readsAt(n.id, k.name)), hidden = unread.filter((n) => n.opaque).length, carriers = unread.length - hidden;
   return `<div class="kind"><span>State key</span>${close}</div><h2 class="mono">${esc(k.name)}</h2><p>${rich(k.summary)}</p><div class="row" style="margin-bottom:12px"><span class="pill">${kb(k.size)}</span><span class="pill">${pct(k.size / Math.max(1, D.state.size))} of the state</span><span class="pill c" style="${color(k)}">${STATUS[look(k)][1]}</span></div>
-  <div class="list">${line('Put in by', k.written_by)}${line('Read by', k.read_by)}<div>Carried unread through <b>${carriers}</b> step${carriers === 1 ? '' : 's'}</div>${Object.keys(k.rewrites).length ? line('Saved again, unchanged, by', Object.keys(k.rewrites)) : ''}${k.same_in > 1 ? `<div>The same value was in ${k.same_in} of ${k.conversations} conversations</div>` : ''}</div>
+  <div class="list">${line('Put in by', k.written_by)}${line('Read by', k.read_by)}<div>Carried unread through <b>${carriers}</b> step${carriers === 1 ? '' : 's'}</div>${hidden ? `<div>Unknown in <b>${hidden}</b> step${hidden === 1 ? '' : 's'} that stateweight can’t see into</div>` : ''}${Object.keys(k.rewrites).length ? line('Saved again, unchanged, by', Object.keys(k.rewrites)) : ''}${k.same_in > 1 ? `<div>The same value was in ${k.same_in} of ${k.conversations} conversations</div>` : ''}</div>
   ${k.blind.length ? `<p class="careful" style="margin-top:10px;color:var(--warn)">${rich('`' + k.blind.join('`, `') + '`')} handled the whole state at once, so it may read this unseen.</p>` : ''}
   ${sentLine(k.name)}
   ${k.growth.length ? `<h3>Size after each turn</h3>${spark(k.growth)}` : ''}${k.in_code.length ? `<h3>Read in code</h3><div class="list">${k.in_code.map((w) => `<code>${esc(w.file)}:${w.line}</code>`).join('')}</div>` : ''}${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}${legend()}`;
@@ -526,7 +528,7 @@ function replay() {
   const t = D.trace[S.turn], s = t.steps[S.step], w = Object.entries(s.writes), fresh = w.filter(([, x]) => !x.same).map(([k]) => k), same = w.filter(([, x]) => x.same), reads = [...new Set([...s.reads, ...s.routes_on])];
   $('play').hidden = false;
   $('play').innerHTML = `<div class="w">Step ${S.step + 1} of ${t.steps.length} · <select aria-label="Turn">${D.trace.map((x, i) => `<option value="${i}" ${i === S.turn ? 'selected' : ''}>Turn ${x.turn}: ${esc(x.conversation)}</option>`).join('')}</select></div><div class="row"><button class="btn icon soft" data-p="-1" aria-label="Previous step">←</button><button class="btn icon soft" data-p="play" aria-label="Play or pause">${timer ? '❚❚' : '▶'}</button><button class="btn icon soft" data-p="1" aria-label="Next step">→</button><button class="btn icon soft" data-p="x" aria-label="Close">✕</button></div>
-  <div class="s"><b>${esc(N[s.node]?.label || s.node)}</b> gets ${kb(sum(s.carried))} and ${D.source?.kind === 'langsmith' ? 'can read' : 'reads'} ${reads.length ? `${listed(reads)} (${kb(reads.reduce((a, k) => a + (s.carried[k] || 0), 0))})` : 'nothing'}.${fresh.length ? ` It saves ${listed(fresh)}.` : ''}${same.length ? ` <span style="color:var(--warn)">It saves ${listed(same.map(([k]) => k))} again, unchanged (${kb(same.reduce((a, [, x]) => a + x.size, 0))}).</span>` : ''}${s.failed ? ' It failed.' : ''}</div><div class="steps">${t.steps.map((_, i) => `<button aria-label="Step ${i + 1}" data-s="${i}" class="${i <= S.step ? 'on' : ''}"><i></i></button>`).join('')}</div>`;
+  <div class="s"><b>${esc(N[s.node]?.label || s.node)}</b> gets ${kb(sum(s.carried))}${N[s.node]?.opaque && !reads.length ? '. What it reads is unknown' : ` and ${D.source?.kind === 'langsmith' ? 'can read' : 'reads'} ${reads.length ? `${listed(reads)} (${kb(reads.reduce((a, k) => a + (s.carried[k] || 0), 0))})${N[s.node]?.opaque ? '. What else it reads is unknown' : ''}` : 'nothing'}`}.${fresh.length ? ` It saves ${listed(fresh)}.` : ''}${same.length ? ` <span style="color:var(--warn)">It saves ${listed(same.map(([k]) => k))} again, unchanged (${kb(same.reduce((a, [, x]) => a + x.size, 0))}).</span>` : ''}${s.failed ? ' It failed.' : ''}</div><div class="steps">${t.steps.map((_, i) => `<button aria-label="Step ${i + 1}" data-s="${i}" class="${i <= S.step ? 'on' : ''}"><i></i></button>`).join('')}</div>`;
   $('play').querySelector('select').onchange = (e) => { S.turn = +e.target.value; S.step = 0; replay(); };
   $('play').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { S.step = +b.dataset.s; replay(); });
   $('play').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { const p = b.dataset.p; if (p === 'x') { stop(); paint(); } else if (p === 'play') { if (timer) { clearInterval(timer); timer = null; } else { if (S.step === t.steps.length - 1) S.step = 0; timer = setInterval(() => { if (S.step >= D.trace[S.turn].steps.length - 1) { clearInterval(timer); timer = null; } else S.step++; replay(); }, 1900); } replay(); } else { S.step = Math.min(t.steps.length - 1, Math.max(0, S.step + +p)); replay(); } });
