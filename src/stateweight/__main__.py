@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.command == "check":
             if not (a.state or a.waste or a.key):
                 parser.error("give at least one budget: --state, --waste or --key")
-            over = problems(data, state=a.state, waste=a.waste, keys=dict(k.rsplit("=", 1) for k in a.key))
+            over = problems(data, state=a.state, waste=a.waste, keys=_budgets(a.key, data))
             print("\n".join(f"over budget: {o}" for o in over) or "within budget")
             if a.waste and not over:
                 print(f"  {waste_of(data['state'])[2]:.0%} of the state is wasted: {waste_parts(data['state'])}")
@@ -115,6 +115,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"stateweight: {err}", file=sys.stderr)
         return 2
     return 0
+
+
+def _budgets(given: list[str], data: dict) -> dict[str, str]:
+    """--key NAME=SIZE, checked: a budget for a key that isn't there would always pass."""
+    known, out = [k["name"] for k in data["keys"]], {}
+    for text in given:
+        name, sep, size = text.rpartition("=")
+        if not (sep and name and size):
+            raise ValueError(f"--key {text} needs a name and a size, like --key {(known or ['messages'])[0]}=10KB")
+        if name not in known:
+            raise ValueError(f"--key {text}: there's no key {name!r} in this measurement. It has {', '.join(known[:12])}"
+                             + (f" and {len(known) - 12} more" if len(known) > 12 else ""))
+        out[name] = size
+    return out
 
 
 def _scan(root: str) -> int:

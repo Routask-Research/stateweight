@@ -10,7 +10,7 @@ import pytest
 
 from stateweight import fix as fixing
 from stateweight.__main__ import main
-from stateweight.prove import CantProve, prove
+from stateweight.prove import TEMPLATE, CantProve, prove
 
 GRAPH = '''
 import operator
@@ -102,6 +102,24 @@ def test_a_change_in_behaviour_is_caught(project, edit, says):
     change(project, edit)
     found = verdict(project)
     assert not found["proved"] and says in "; ".join(found["problems"])
+
+
+def test_a_missing_script_is_explained_with_a_template(project, capsys, monkeypatch):
+    monkeypatch.chdir(project)
+    folder = project / "stateweight-report"
+    (folder / "measure.py").unlink()
+    (folder / "profile.json").write_text('{"source": {"kind": "run"}}')
+    for command in ("prove", "fix"):
+        assert main([command]) == 2
+        said = capsys.readouterr().err
+        assert f"there's no measure.py in {folder.resolve()}" in said and "Measure a graph first" not in said
+        assert "with weigh(graph, outputs=" in said
+    compile(TEMPLATE, "measure.py", "exec")
+    (folder / "profile.json").write_text('{"source": {"kind": "langsmith"}}')
+    for command in ("prove", "fix"):
+        assert main([command]) == 2
+        said = capsys.readouterr().err
+        assert "read from LangSmith traces" in said and "nothing here to replay" in said and "with weigh(" not in said
 
 
 def test_what_varies_by_itself_is_left_out_and_named(project):

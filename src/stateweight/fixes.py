@@ -397,8 +397,9 @@ def _prompt(f: dict, data: dict) -> str:
     if f["fix"]["careful"]:
         lines += [f"Be careful: {f['fix']['careful']}", ""]
     lines += ["Before editing, check this in the code: the measurement only covers the runs that were recorded.",
-              "Keep behaviour the same and run the tests. Then run `stateweight prove`: it replays the recorded turns on the old and the new code. "
-              "Tell me its verdict and the before and after."]
+              "Keep behaviour the same and run the tests. " + (
+                  "Tell me what you changed and why it's safe." if (data.get("source") or {}).get("kind") == "langsmith" else  # nothing to replay
+                  "Then run `stateweight prove`: it replays the recorded turns on the old and the new code. Tell me its verdict and the before and after.")]
     return "\n".join(lines)
 
 

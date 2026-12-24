@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from .fixes import human
-from .prove import CantProve, Crashed, baseline, checkout, compare, describe, git, place, run_once
+from .prove import CantProve, Crashed, baseline, checkout, compare, describe, find_script, git, place, run_once
 from .server import DENIED
 
 KINDS = ("dead", "duplicate", "resave", "repeat")  # for the rest, "the turns came out identical" is the wrong test:
@@ -79,11 +79,10 @@ def helped(finding: dict, before: dict, after: dict) -> str:
 def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py", tests: str | None = None, model: str | None = None,
         tries: int = 2, say: Callable[[str], None] = print, claude: str | None = None) -> dict:
     root, folder = root.resolve(), folder.resolve()
+    find_script(folder, script)
     claude = claude or shutil.which("claude")
     if not claude:
         raise CantProve("this needs Claude Code on your PATH. Or make the edit yourself, then run: stateweight prove")
-    if not (folder / script).exists():
-        raise FileNotFoundError(2, "no such file", str(folder / script))
     dirty = [line for line in git(root, "status", "--porcelain", "--", "*.py").splitlines() if line]
     if dirty:
         raise CantProve(f"commit or stash your changes first, so the fix starts from them ({dirty[0].split()[-1]}{' and others' if len(dirty) > 1 else ''})")

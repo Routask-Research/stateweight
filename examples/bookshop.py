@@ -132,4 +132,6 @@ if __name__ == "__main__":
 
     with weigh(build(), outputs=["answer", "handled"]) as app:
         run(app)
-        app.report(root="examples")
+        at = app.report(root="examples")
+    if at:  # nothing is written while stateweight replays this script
+        print(f"\nMap: {at.resolve()}\nTo open it, with the Ask bar: stateweight open")

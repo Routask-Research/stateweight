@@ -1,5 +1,6 @@
 """Findings must be right, and must never call a key unused when it might be used."""
 import json
+import os
 from pathlib import Path
 from typing import TypedDict
 
@@ -114,6 +115,28 @@ def test_command_line(profile, tmp_path, capsys):
     assert main(["check", folder, "--waste", "10%", "--key", "handbook=1KB"]) == 1
     assert main(["show", str(tmp_path / "missing")]) == 2
     assert main(["scan", str(EXAMPLES)]) == 0 and "bookshop.py" in capsys.readouterr().out
+
+
+def test_a_budget_for_a_key_that_isnt_there_fails(profile, tmp_path, capsys):
+    folder = str(tmp_path / "r")
+    write(profile, folder)
+    assert main(["check", folder, "--key", "typo=1KB"]) == 2
+    said = capsys.readouterr()
+    assert "--key typo=1KB: there's no key 'typo' in this measurement. It has " in said.err and "handbook" in said.err and "within" not in said.out
+    for text in ("typo", "handbook=", "=1KB"):
+        assert main(["check", folder, "--key", text]) == 2
+        assert f"--key {text} needs a name and a size, like --key " in capsys.readouterr().err
+    assert main(["check", folder, "--key", "handbook=100KB"]) == 0
+
+
+def test_the_example_says_where_the_map_is(tmp_path):
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONPATH": str(EXAMPLES.parent / "src"), "PYTHONIOENCODING": "utf-8"}
+    done = subprocess.run([sys.executable, str(EXAMPLES / "bookshop.py")], cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert f"Map: {(tmp_path / 'stateweight-report' / 'index.html').resolve()}" in done.stdout and "stateweight open" in done.stdout
 
 
 def test_the_maps_script_parses(tmp_path):
@@ -369,3 +392,12 @@ def test_a_measurement_counts_repeated_text_once():
     app.invoke({})  # a second conversation holds the same debate: all of it is a copy now, so its repeats aren't extra
     state = app.profile()["state"]
     assert state["waste"] > 0 and state["repeated"] == 0 and state["waste_share"] <= 1
+
+
+def test_prove_is_only_suggested_where_it_can_run(profile):
+    from stateweight.fixes import findings
+
+    data = json.loads(json.dumps(profile))
+    assert all("stateweight prove" in f["prompt"] for f in findings(data))
+    data["source"] = {"kind": "langsmith", "code": True}
+    assert not [f for f in findings(data) if "stateweight prove" in f["prompt"]]
