@@ -264,6 +264,120 @@ def test_fix_wants_a_clean_tree_and_a_fixable_finding(project, claude):
         run_fix(project, "dead:debug")
 
 
+REPEATS = '''
+import operator
+from typing import Annotated, TypedDict
+from langgraph.graph import END, START, StateGraph
+
+def says(topic, n):
+    return " ".join(f"{topic}{n}w{i}" for i in range(250))
+
+class State(TypedDict, total=False):
+    topic: str
+    debate: dict
+    answer: str
+
+def talk(who):
+    def step(state):
+        d = state.get("debate") or {"all": "", "bull": "", "bear": ""}
+        said = says(state["topic"], d["all"].count("|")) + "|"
+        return {"debate": {**d, "all": d["all"] + said, who: d[who] + said}}
+    return step
+
+def judge(state):
+    return {"answer": state["debate"]["all"][-40:]}
+
+g = StateGraph(State)
+for name, step in (("bull", talk("bull")), ("bear", talk("bear")), ("judge", judge)):
+    g.add_node(name, step)
+g.add_edge(START, "bull")
+g.add_edge("bull", "bear")
+g.add_edge("bear", "judge")
+g.add_edge("judge", END)
+graph = g.compile()
+'''
+ONE_LIST = (REPEATS[REPEATS.index("    debate: dict"):REPEATS.index("g = StateGraph")], '''    turns: Annotated[list, operator.add]
+    answer: str
+
+def talk(who):
+    return lambda state: {"turns": [{"by": who, "text": says(state["topic"], len(state.get("turns") or [])) + "|"}]}
+
+def judge(state):
+    return {"answer": "".join(t["text"] for t in state["turns"])[-40:]}
+
+''')
+
+
+@pytest.fixture
+def debate(project):
+    """A graph whose only problem is a key that holds its text twice."""
+    (project / "bot.py").write_text(REPEATS)
+    (project / "stateweight-report" / "measure.py").write_text('''
+from stateweight import weigh
+from bot import graph
+with weigh(graph, outputs=["answer"]) as app:
+    for topic in ("tea", "rail", "wool"):
+        app.invoke({"topic": topic})
+    app.report("stateweight-report", root=".")
+''')
+    git(project, "commit", "-qam", "a debate")
+    return project
+
+
+def test_fix_takes_on_repeated_text(debate, claude, capsys, monkeypatch):
+    claude.edits[:] = [ONE_LIST]
+    monkeypatch.chdir(debate)
+    monkeypatch.setattr(fixing.shutil, "which", lambda name: "claude")
+    assert main(["fix"]) == 0
+    said = capsys.readouterr().out
+    assert "[repeat:debate]" in said and "Kept: 3 of 3 turns identical" in said and "needs fixing" not in said
+    assert "repeated inside a key" in said and "holds the same text more than once" in claude.asked[0]
+
+
+def test_fix_says_what_it_skipped_and_why(project, claude, capsys, monkeypatch):
+    """The only finding is one that fix can't prove. It must be named, not denied."""
+    (project / "bot.py").write_text('''
+import operator
+from typing import Annotated, TypedDict
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+class State(TypedDict, total=False):
+    log: Annotated[list, operator.add]
+    answer: str
+
+g = StateGraph(State)
+g.add_node("say", lambda state: {"log": ["y" * 100], "answer": str(len(state["log"]))})
+g.add_edge(START, "say")
+g.add_edge("say", END)
+graph = g.compile(checkpointer=InMemorySaver())
+''')
+    (project / "stateweight-report" / "measure.py").write_text(MEASURE.replace("messages", "log").replace('"Bye"', '"Bye", "Really", "Go"'))
+    git(project, "commit", "-qam", "a log")
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(fixing.shutil, "which", lambda name: "claude")
+    assert main(["fix"]) == 0
+    said = capsys.readouterr().out
+    assert "Skipped, still open:\n  [growth:log] log grows every turn\n    trimming it changes what the graph remembers" in said
+    assert "Nothing was changed." in said and "needs fixing" not in said and not claude.asked
+
+
+def test_fix_has_nothing_to_do_only_when_nothing_is_open(debate, claude, capsys, monkeypatch):
+    change(debate, ONE_LIST)
+    git(debate, "commit", "-qam", "one list")
+    monkeypatch.chdir(debate)
+    monkeypatch.setattr(fixing.shutil, "which", lambda name: "claude")
+    assert main(["fix"]) == 0
+    said = capsys.readouterr().out
+    assert "There's nothing here that needs fixing." in said and "Skipped" not in said
+
+
+def test_every_kind_of_finding_has_a_reason():
+    small = {"id": "repeat:x", "kind": "repeat"}
+    assert "stateweight fix repeat:x" in fixing.why_not(small)
+    assert "time" in fixing.why_not({"id": "again:x", "kind": "again"}) and "model sees" not in fixing.why_not({"id": "growth:x", "kind": "growth"})
+
+
 def test_the_editor_gets_no_shell(monkeypatch, tmp_path):
     seen = {}
 

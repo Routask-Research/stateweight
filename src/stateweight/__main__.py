@@ -209,9 +209,13 @@ def _fix(a: argparse.Namespace) -> int:
 
     root = Path(a.root)
     found = fix(root, root / a.folder, a.ids, script=a.script, tests=a.test, model=a.model, say=lambda t: print(t, flush=True))
-    before, after = found.pop("before"), found.pop("after")
+    before, after, skipped = found.pop("before"), found.pop("after"), found.pop("skipped")
+    if skipped:
+        print("\nSkipped, still open:")
+        for f in skipped:
+            print(f"  [{f['id']}] {f['title'].replace('`', '')}\n    {f['why']}.")
     if not found["fixes"]:
-        print("\nNothing was changed." + ("" if found["failed"] else " There's nothing here that needs fixing."))
+        print("\nNothing was changed." + ("" if before["findings"] else " There's nothing here that needs fixing."))
         return 1 if found["failed"] else 0
     print(f"\n{found['words']}\n{weights(before, after)}")
     out = record(after, before, found, root / a.folder)

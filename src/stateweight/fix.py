@@ -18,7 +18,12 @@ from .fixes import human
 from .prove import CantProve, Crashed, baseline, checkout, compare, describe, git, place, run_once
 from .server import DENIED
 
-KINDS = ("dead", "duplicate", "resave")  # the rest change what the model sees, so "identical" is the wrong test
+KINDS = ("dead", "duplicate", "resave", "repeat")  # for the rest, "the turns came out identical" is the wrong test:
+_PROMPT = "fixing it changes what the model sees, so replaying can't show it's safe. Fix it by hand and judge the answers"
+WHY_NOT = {"growth": "trimming it changes what the graph remembers, so replaying can't show it's safe. Fix it by hand and judge the answers",
+           "overlap": "whoever reads the one you drop gets another text, so replaying can't show it's safe. Fix it by hand and judge the answers",
+           "idle": "these runs never read it, so replaying them can't show it's safe. Run turns that do read it first",
+           "again": "what it costs is time, which a replay doesn't measure. Fix it by hand"}
 TIMEOUT = 900
 RULES = """
 You are working in a separate checkout, on its own branch. Make the edit yourself, now.
@@ -28,6 +33,13 @@ and keeps your edit only if every turn takes the same steps, sends the model the
 - Look for every reader first. If the state really needs the key as it is, change nothing and say why.
 - Prefer a fix that doesn't ask callers to pass anything new: load shared data where it's read, through a small cached function.
 Finish with one or two plain sentences for the commit message: what you changed and why it's safe. Leave out what you couldn't run or check."""
+
+
+def why_not(finding: dict) -> str:
+    """Why ``fix`` leaves a finding alone when nobody asked for it by name."""
+    if finding["kind"] in KINDS:
+        return f"it makes little difference here. To fix it anyway: stateweight fix {finding['id']}"
+    return WHY_NOT.get(finding["kind"], _PROMPT)
 
 
 def branch_name(root: Path) -> str:
@@ -92,7 +104,7 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
         chosen = [known[i] for i in ids] if ids else [f for f in before["findings"] if f["kind"] in KINDS and f["severity"] != "low"]
         off = [f["id"] for f in chosen if f["kind"] not in KINDS]
         if off:
-            raise CantProve(f"{off[0]} changes what the model sees, so replaying can't show it's safe. Fix it by hand and judge the answers")
+            raise CantProve(f"can't fix {off[0]}: {why_not(known[off[0]])}")
         verdict = first
         for finding in chosen:
             current = {f["id"]: f for f in now["findings"]}
@@ -145,7 +157,9 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
         verdict = final if commits else first
     if not commits:
         git(root, "branch", "-D", branch, check=False)  # ours, and empty
-    return {**verdict, "branch": branch if commits else None, "fixes": commits, "failed": failed, "before": before, "after": now, "words": describe(verdict)}
+    picked, left = {f["id"] for f in chosen}, {f["id"] for f in now["findings"]}
+    skipped = [{"id": f["id"], "title": f["title"], "why": why_not(f)} for f in before["findings"] if f["id"] in left - picked] if not ids else []
+    return {**verdict, "branch": branch if commits else None, "fixes": commits, "failed": failed, "skipped": skipped, "before": before, "after": now, "words": describe(verdict)}
 
 
 def _change(before: dict, after: dict) -> str:
