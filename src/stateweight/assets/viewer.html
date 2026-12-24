@@ -60,8 +60,8 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .pipe { stroke: var(--pipe); } .core { stroke: var(--bad); }
 .dots { stroke: rgba(var(--bg-rgb),.75); stroke-width: 2; stroke-dasharray: 1 11; animation: run 1s linear infinite; }
 @keyframes run { to { stroke-dashoffset: -24; } }
-.tip { fill: var(--pipe); transition: fill .3s; }
-.good .pipe { stroke: var(--good); } .good .tip { fill: var(--good); } .bad .pipe { stroke: var(--bad); } .bad .tip { fill: var(--bad); }
+#edges path.tip { fill: var(--pipe); transition: fill .3s; }  /* has to outrank #edges path, or no arrowhead shows */
+.good .pipe { stroke: var(--good); } #edges .good path.tip { fill: var(--good); } .bad .pipe { stroke: var(--bad); } #edges .bad path.tip { fill: var(--bad); }
 #edges .off { opacity: .16; }
 .elabel rect { fill: var(--bg); stroke: var(--hair); } .elabel text { fill: var(--text-3); font: 500 11px var(--sans); text-anchor: middle; dominant-baseline: central; }
 .bad .elabel text { fill: var(--bad); } .good .elabel text { fill: var(--good); }
@@ -291,10 +291,24 @@ function layout() {
   return best;
 }
 let L;
+function loop(a, z, n) {                        // an edge that goes back: under its own row, or round the outside to a row above
+  const cx = (r) => r.x + r.w / 2, cy = (r) => r.y + r.h / 2, cards = [...L.pos].filter(([c]) => !c.lane).map(([, r]) => r);
+  const row = (r) => cards.filter((q) => L.down ? Math.abs(cy(q) - cy(r)) < 1 : q.band === r.band), mine = row(a), theirs = row(z);
+  const end = (r, mates, y, s, gap) => {        // between a card and the free space at y: straight, or beside the card if another one is in the way
+    const up = y < r.y, x = cx(r) + s * 26, side = s > 0 ? r.x + r.w : r.x, at = cy(r) + (up ? -30 : 30);
+    return mates.some((q) => q !== r && x > q.x && x < q.x + q.w && (up ? q.y < r.y : q.y > r.y)) ? [[side + s * 22, y], [side + s * 22, at], [side + s * gap, at]] : [[x, y], [x, up ? r.y - gap : r.y + r.h + gap]]; };
+  if (mine.includes(z)) {
+    const y = Math.max(...mine.filter((q) => q.x + q.w >= Math.min(a.x, z.x) && q.x <= Math.max(a.x + a.w, z.x + z.w)).map((q) => q.y + q.h)) + 30;
+    return [...end(a, mine, y, 1, 0).reverse(), ...end(z, theirs, y, -1, 8)];
+  }
+  const s = L.down ? (cx(a) + cx(z) > L.box.w ? 1 : -1) : z.dir, x = s > 0 ? Math.max(...cards.map((q) => q.x + q.w)) + 54 + n * 26 : Math.min(...cards.map((q) => q.x)) - 54 - n * 26;  // the side where z's row folds: lines between the rows aren't crossed
+  const from = end(a, mine, Math.max(...mine.map((q) => q.y + q.h)) + 44, s, 0), to = end(z, theirs, Math.min(...theirs.map((q) => q.y)) - 40, s, 8);
+  return [...from.reverse(), [x, from[from.length - 1][1]], [x, to[0][1]], ...to];
+}
 function route(chain) {                         // corner points of an edge, before rounding
   const p = chain.path.map((c) => L.pos.get(c)), pts = [], a0 = p[0], z = p[p.length - 1];
   const cx = (r) => r.x + r.w / 2, cy = (r) => r.y + r.h / 2;
-  if (chain.back) { const y = Math.max(a0.y + a0.h, z.y + z.h) + 30; return [[cx(a0) + 26, a0.y + a0.h], [cx(a0) + 26, y], [cx(z) - 26, y], [cx(z) - 26, z.y + z.h + 8]]; }
+  if (chain.back) return loop(a0, z, L.chains.filter((c) => c.back).indexOf(chain) % 4);
   for (let i = 0; i + 1 < p.length; i++) {
     const a = p[i], b = p[i + 1], tail = i + 2 === p.length ? 8 : 0;
     if (L.down) { const y1 = a.y + a.h, y2 = b.y - tail, m = (y1 + b.y) / 2; pts.push([cx(a), y1], [cx(a), m], [cx(b), m], [cx(b), y2]); }
@@ -339,10 +353,18 @@ function nodeCard(n, i) {
 function drawMap() {
   L = layout();
   $('nodes').innerHTML = ids.map(nodeCard).join('');
-  $('edges').innerHTML = L.chains.map((c, i) => { const pts = route(c), d = rounded(pts), e = pts[pts.length - 1], f = [...pts].reverse().find((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 1), a = Math.atan2(e[1] - f[1], e[0] - f[0]) * 180 / Math.PI;
-    return `<g data-e="${i}"><path class="pipe" d="${d}"/><path class="core" d="${d}"/><path class="dots" d="${d}"/><path class="tip" style="stroke:none" d="M-3,-9L9,0L-3,9Z" transform="translate(${e}) rotate(${a})"/></g>`; }).join('');
+  L.routes = L.chains.map(route);
+  const xs = L.routes.flat().map((q) => q[0]), ys = L.routes.flat().map((q) => q[1]);  // the lines go further out than the cards
+  L.x = Math.min(0, ...xs.map((x) => x - 10)); L.y = Math.min(0, ...ys.map((y) => y - 10)); L.w = Math.max(L.box.w, ...xs.map((x) => x + 10)) - L.x; L.h = Math.max(L.box.h, ...ys.map((y) => y + 10)) - L.y;
+  $('edges').innerHTML = L.chains.map((c, i) => `<g data-e="${i}"><path class="pipe"/><path class="core"/><path class="dots"/><path class="tip" style="stroke:none" d="M-12,-9L0,0L-12,9Z"/></g>`).join('');
   document.querySelectorAll('.node[data-n]').forEach((el) => el.onclick = () => { if (N[el.dataset.n] && !moved) pickNode(el.dataset.n); });
   paint(); fit();
+}
+function drawLine(g, pts, width) {              // the line stops where its arrowhead starts, and both grow with the weight
+  const e = pts[pts.length - 1], f = [...pts].reverse().find((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 1), len = Math.hypot(e[0] - f[0], e[1] - f[1]), u = [(e[0] - f[0]) / len, (e[1] - f[1]) / len];
+  const size = (5.5 + width * .55) / 9, cut = Math.min(12 * size - 6, len * .8), d = rounded([...pts.slice(0, pts.indexOf(f) + 1), [e[0] - u[0] * cut, e[1] - u[1] * cut]]);
+  [0, 1, 2].forEach((i) => g.children[i].setAttribute('d', d));
+  g.children[3].setAttribute('transform', `translate(${e[0] + u[0] * 5},${e[1] + u[1] * 5}) rotate(${Math.atan2(u[1], u[0]) * 180 / Math.PI}) scale(${size.toFixed(3)})`);
 }
 function tagsFor(id, keys) {
   const n = N[id]; if (!n) return [];
@@ -373,7 +395,7 @@ function paint() {
     const { e } = L.chains[g.dataset.e], carried = carriedInto(e.to), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
     let total = sum(carried), bad = sum(wastedAt(e.to));
     if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); const unread = keys.filter((k) => carried[k] && !readAhead(e.to, k)), weight = (ks) => ks.reduce((a, k) => a + carried[k], 0), unknown = weight(unread.filter((k) => unknownAhead(e.to, k))); bad = weight(unread) - unknown; if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else if (bad * 2 > total) g.classList.add('bad'); else if ((bad + unknown) * 2 <= total) g.classList.add('good'); }
-    pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
+    drawLine(g, L.routes[g.dataset.e], thick(total)); pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
     if (step) g.classList.toggle('off', !(e.to === step.node));
   });
   paintKeys(step);
@@ -560,8 +582,8 @@ function view(v) {
 let moved = false;
 function move(anim) { $('world').classList.toggle('anim', !!anim); const z = S.zoom; $('world').style.transform = `translate(${z.x}px,${z.y}px) scale(${z.k})`; $('stage').style.backgroundPosition = `${z.x}px ${z.y}px`; }
 function fit(anim) {
-  const wide = innerWidth > 820, left = wide ? $('dock').offsetWidth + 40 : 16, right = document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40, w = innerWidth - left - right, h = innerHeight - 190, k = Math.min(w / L.box.w, h / L.box.h, 1.05);
-  S.zoom = { k, x: left + (w - L.box.w * k) / 2, y: 88 + (h - L.box.h * k) / 2 }; move(anim);
+  const wide = innerWidth > 820, left = wide ? $('dock').offsetWidth + 40 : 16, right = document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40, w = innerWidth - left - right, h = innerHeight - 190, k = Math.min(w / L.w, h / L.h, 1.05);
+  S.zoom = { k, x: left + (w - L.w * k) / 2 - L.x * k, y: 88 + (h - L.h * k) / 2 - L.y * k }; move(anim);
 }
 function zoom(f, x = innerWidth / 2, y = innerHeight / 2, anim) { const z = S.zoom, k = Math.min(2.5, Math.max(.08, z.k * f)); z.x = x - (x - z.x) * k / z.k; z.y = y - (y - z.y) * k / z.k; z.k = k; move(anim); }
 $('stage').addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= 40) zoom(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); else { S.zoom.x -= e.deltaX; S.zoom.y -= e.deltaY; move(); } }, { passive: false });

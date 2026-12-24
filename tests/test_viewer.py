@@ -87,3 +87,43 @@ def test_a_key_nobody_reads_is_still_red(viewer):
         n["reads"] = [k for k in n["reads"] if k != "trade_date"]
     lines = viewer("pickKey('trade_date'); return L.chains.map((c, i) => [c.e.to, edgeEls[i].className]);", data)
     assert all("bad" in name for to, name in lines if to in ANALYSTS)
+
+
+HITS = """const inside = (r, [x, y]) => x > r.x + 1 && x < r.x + r.w - 1 && y > r.y + 1 && y < r.y + r.h - 1, hits = [];
+  L.chains.forEach((c, i) => { if (!c.back) return; const p = route(c);
+    for (let j = 1; j < p.length; j++) for (let t = 0; t <= 200; t++) { const at = [0, 1].map((n) => p[j - 1][n] + (p[j][n] - p[j - 1][n]) * t / 200);
+      for (const [cell, r] of L.pos) if (!cell.lane && inside(r, at)) hits.push(`${c.e.from} > ${c.e.to} behind ${cell.id}`); } });
+  return { loops: L.chains.filter((c) => c.back).length, down: L.down, rows: new Set([...L.pos.values()].map((r) => r.band)).size, hits: [...new Set(hits)] };"""
+
+
+def graph(*edges: str) -> dict:
+    """A profile with these edges ("a b") and nothing else worth drawing."""
+    data = json.loads(ROUNDS.read_text(encoding="utf-8"))
+    pairs = [e.split() for e in edges]
+    names = list(dict.fromkeys(n for pair in pairs for n in pair if not n.startswith("__")))
+    data["nodes"] = [{**data["nodes"][-1], "id": n, "label": n} for n in names]
+    return {**data, "edges": [{"from": a, "to": b, "times": 1} for a, b in pairs], "trace": [], "findings": [], "prompts": None, "cost": None}
+
+
+@pytest.mark.parametrize("size", [(1440, 900), (1920, 1080), (1536, 864), (1280, 800), (900, 1000), (390, 844)])
+def test_a_loop_never_passes_behind_another_card(viewer, size):
+    found = viewer(HITS, size=size)
+    assert found["loops"] == 2 and found["hits"] == []
+
+
+@pytest.mark.parametrize("size", [(1440, 900), (900, 1000), (700, 1600), (2400, 500)])
+def test_loops_stay_clear_in_graphs_of_other_shapes(viewer, size):
+    line = [f"{a} {b}" for a, b in zip(["__start__", *"abcdefgh"], [*"abcdefgh", "__end__"])]
+    stacked = ["__start__ a", *(f"a {m}" for m in "pqr"), *(f"{m} z" for m in "pqr"), "z y", "y x", "x w", "w __end__"]
+    for edges in ([*line, "h b", "f e", "g c"], [*stacked, "q a", "w q", "y p", "x r"], [*stacked, "p a", "r a", "w a"]):
+        found = viewer(HITS, graph(*edges), size)
+        assert found["loops"] >= 3 and found["hits"] == [], (edges, found)
+
+
+def test_arrowheads_take_the_color_and_weight_of_their_line(viewer):
+    page = html({})
+    for rule in ("#edges path.tip { fill: var(--pipe)", "#edges .good path.tip { fill: var(--good)", "#edges .bad path.tip { fill: var(--bad)"):
+        assert rule in page  # #edges path { fill: none } wins over a bare .tip
+    sizes = viewer("return L.chains.map((c, i) => [edgeEls[i].children[0].style.strokeWidth, +edgeEls[i].children[3].transform.match(/scale\\((.*)\\)/)[1]]);")
+    sizes.sort()
+    assert sizes[-1][0] > 2 * sizes[0][0] and sizes[-1][1] > 1.5 * sizes[0][1] and [s for _, s in sizes] == sorted(s for _, s in sizes)
