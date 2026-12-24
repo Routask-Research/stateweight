@@ -1,5 +1,6 @@
 """Findings must be right, and must never call a key unused when it might be used."""
 import json
+import os
 from pathlib import Path
 from typing import TypedDict
 
@@ -114,6 +115,28 @@ def test_command_line(profile, tmp_path, capsys):
     assert main(["check", folder, "--waste", "10%", "--key", "handbook=1KB"]) == 1
     assert main(["show", str(tmp_path / "missing")]) == 2
     assert main(["scan", str(EXAMPLES)]) == 0 and "bookshop.py" in capsys.readouterr().out
+
+
+def test_a_budget_for_a_key_that_isnt_there_fails(profile, tmp_path, capsys):
+    folder = str(tmp_path / "r")
+    write(profile, folder)
+    assert main(["check", folder, "--key", "typo=1KB"]) == 2
+    said = capsys.readouterr()
+    assert "--key typo=1KB: there's no key 'typo' in this measurement. It has " in said.err and "handbook" in said.err and "within" not in said.out
+    for text in ("typo", "handbook=", "=1KB"):
+        assert main(["check", folder, "--key", text]) == 2
+        assert f"--key {text} needs a name and a size, like --key " in capsys.readouterr().err
+    assert main(["check", folder, "--key", "handbook=100KB"]) == 0
+
+
+def test_the_example_says_where_the_map_is(tmp_path):
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONPATH": str(EXAMPLES.parent / "src"), "PYTHONIOENCODING": "utf-8"}
+    done = subprocess.run([sys.executable, str(EXAMPLES / "bookshop.py")], cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert f"Map: {(tmp_path / 'stateweight-report' / 'index.html').resolve()}" in done.stdout and "stateweight open" in done.stdout
 
 
 def test_the_maps_script_parses(tmp_path):
@@ -318,3 +341,63 @@ def test_a_step_that_works_through_a_list_is_not_told_to_merge_its_calls():
     for _ in range(4):
         app.invoke({})
     assert [f["nodes"] for f in app.profile()["findings"] if f["kind"] == "calls"] == [["two"]]
+
+
+ROUNDS = Path(__file__).parent.parent / "docs" / "case-studies" / "tradingagents" / "5-rounds.json"
+
+
+def test_repeated_text_is_waste_everywhere(tmp_path, capsys):
+    """The map said 47% while check, show and compare said 0%. This profile was saved with the old waste_share of 0."""
+    data = json.loads(ROUNDS.read_text(encoding="utf-8"))
+    assert data["state"]["waste_share"] == 0
+    (tmp_path / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    both = "0 B unread or copied, 120 KB repeated inside a key"
+    assert main(["check", str(tmp_path), "--waste", "10%"]) == 1
+    assert f"over budget: 47% of the state is wasted: {both} (budget 10%)" in capsys.readouterr().out
+    assert main(["check", str(tmp_path), "--waste", "50%"]) == 0
+    said = capsys.readouterr().out
+    assert "within budget" in said and both in said
+    assert main(["show", str(tmp_path)]) == 0 and f"47% wasted ({both})" in capsys.readouterr().out
+    lean = json.loads(json.dumps(data))
+    lean["state"].update(size=139925, repeated=0)
+    (tmp_path / "previous.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "profile.json").write_text(json.dumps(lean), encoding="utf-8")
+    assert main(["compare", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "47% -> 0%" in said and "unread or copied       0 B -> 0 B" in said and "repeated inside a key  120 KB -> 0 B" in said
+
+    from stateweight.prove import weights
+
+    assert "Waste  47% -> 0%" in weights(data, lean) and "repeated inside a key  120 KB -> 0 B" in weights(data, lean)
+
+
+def test_a_measurement_counts_repeated_text_once():
+    class Debate(TypedDict, total=False):
+        debate: dict
+        out: str
+
+    says = [" ".join(f"w{i}x{j}" for j in range(300)) for i in range(4)]
+
+    def talk(s):
+        d = s.get("debate") or {"all": "", "mine": ""}
+        said = says[len(d["all"]) // len(says[0])]
+        return {"debate": {"all": d["all"] + "\n" + said, "mine": d["mine"] + "\n" + said}}
+
+    app = weigh(chain(Debate, a=talk, b=talk, c=talk, end=lambda s: {"out": s["debate"]["all"][:1]}).compile())
+    app.invoke({})
+    state = app.profile()["state"]
+    assert state["waste"] == 0 and state["waste_share"] == pytest.approx(state["repeated"] / state["size"], abs=.001) and state["waste_share"] > .4
+    with pytest.raises(AssertionError, match="repeated inside a key"):
+        app.assert_under(waste=.1)
+    app.invoke({})  # a second conversation holds the same debate: all of it is a copy now, so its repeats aren't extra
+    state = app.profile()["state"]
+    assert state["waste"] > 0 and state["repeated"] == 0 and state["waste_share"] <= 1
+
+
+def test_prove_is_only_suggested_where_it_can_run(profile):
+    from stateweight.fixes import findings
+
+    data = json.loads(json.dumps(profile))
+    assert all("stateweight prove" in f["prompt"] for f in findings(data))
+    data["source"] = {"kind": "langsmith", "code": True}
+    assert not [f for f in findings(data) if "stateweight prove" in f["prompt"]]

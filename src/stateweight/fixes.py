@@ -26,6 +26,25 @@ def names(items: list[str], limit: int = 4) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
 
 
+def waste_of(state: dict) -> tuple[float, float, float]:
+    """(bytes nobody reads or every conversation copies, bytes a key repeats inside itself, both as a share of the state).
+
+    Worked out here and not read from ``waste_share``: profiles written by 0.3.0 and before left repeated text out of it."""
+    unread, repeated = state["waste"], state.get("repeated") or 0
+    return unread, repeated, min(1, (unread + repeated) / state["size"]) if state["size"] else 0
+
+
+def waste_parts(state: dict) -> str:
+    unread, repeated, _ = waste_of(state)
+    return f"{human(unread)} unread or copied, {human(repeated)} repeated inside a key"
+
+
+def waste_change(before: dict, after: dict) -> str:
+    a, b = waste_of(before), waste_of(after)
+    return (f"{a[2]:.0%} -> {b[2]:.0%}\n  unread or copied       {human(a[0])} -> {human(b[0])}"
+            f"\n  repeated inside a key  {human(a[1])} -> {human(b[1])}")
+
+
 def _severity(share: float) -> str:
     return "high" if share >= .2 else "medium" if share >= .05 else "low"
 
@@ -378,8 +397,9 @@ def _prompt(f: dict, data: dict) -> str:
     if f["fix"]["careful"]:
         lines += [f"Be careful: {f['fix']['careful']}", ""]
     lines += ["Before editing, check this in the code: the measurement only covers the runs that were recorded.",
-              "Keep behaviour the same and run the tests. Then run `stateweight prove`: it replays the recorded turns on the old and the new code. "
-              "Tell me its verdict and the before and after."]
+              "Keep behaviour the same and run the tests. " + (
+                  "Tell me what you changed and why it's safe." if (data.get("source") or {}).get("kind") == "langsmith" else  # nothing to replay
+                  "Then run `stateweight prove`: it replays the recorded turns on the old and the new code. Tell me its verdict and the before and after.")]
     return "\n".join(lines)
 
 

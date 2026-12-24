@@ -21,14 +21,41 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import wire
-from .fixes import human, names
+from .fixes import human, names, waste_change
 from .recorder import EVIDENCE
 
 TIMEOUT = 900
 
 
+TEMPLATE = '''from stateweight import weigh
+from myapp.graph import graph  # your compiled graph, or the StateGraph
+
+# outputs: keys only the caller reads
+with weigh(graph, outputs=["answer"]) as app:
+    for who in ("ana", "ben", "chloe"):
+        for text in ("Hi", "Where is my order?", "Thanks"):
+            app.invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": who}})
+    app.report("stateweight-report", root=".")'''
+
+
 class CantProve(ValueError):
     """There's nothing to compare, through no fault of the change itself."""
+
+
+def find_script(folder: Path, script: str) -> Path:
+    """The script that prove and fix replay, or an error that says what it is and how to get one."""
+    at = folder / script
+    if at.exists():
+        return at
+    try:
+        source = json.loads((folder / "profile.json").read_text(encoding="utf-8")).get("source") or {}
+    except (OSError, ValueError):
+        source = {}
+    if source.get("kind") == "langsmith":
+        raise CantProve(f"this map was read from LangSmith traces, so there's nothing here to replay. prove and fix run the graph itself, "
+                        f"from a script that isn't here: {at}")
+    raise CantProve(f"there's no {script} in {folder}. A measurement alone isn't enough: prove and fix run your graph again on the old and the new code, "
+                    f"and {script} is the script that runs it. Save this as {at}, with your graph and a few real turns, and try again:\n\n{TEMPLATE}\n")
 
 
 # --------------------------------------------------------------------------
@@ -228,8 +255,7 @@ def baseline(tree: Path, script: Path, work: Path, elsewhere: Path) -> tuple[dic
 def prove(root: Path, folder: Path, against: str = "HEAD", script: str = "measure.py") -> dict:
     """Compare the project as it is now with ``against``. Returns the verdict with both profiles."""
     root, folder = root.resolve(), folder.resolve()
-    if not (folder / script).exists():
-        raise FileNotFoundError(2, "no such file", str(folder / script))
+    find_script(folder, script)
     with checkout(root, against) as (tree, work):
         there = place(folder, root, tree)
         recorded, control = baseline(tree, there / script, work, root)
@@ -244,5 +270,5 @@ def prove(root: Path, folder: Path, against: str = "HEAD", script: str = "measur
 
 def weights(before: dict, after: dict) -> str:
     a, b = before["state"], after["state"]
-    return (f"State  {human(a['size'])} -> {human(b['size'])} a conversation\nWaste  {a['waste_share']:.0%} -> {b['waste_share']:.0%}\n"
+    return (f"State  {human(a['size'])} -> {human(b['size'])} a conversation\nWaste  {waste_change(a, b)}\n"
             f"Saved  {human(before['storage']['changed_per_turn'])} -> {human(after['storage']['changed_per_turn'])} a turn")

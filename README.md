@@ -150,7 +150,7 @@ stateweight compare     this measurement against the last one
 stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
 ```
 
-In a test: `app.assert_under(state="10KB", waste=0.1)`.
+In a test: `app.assert_under(state="10KB", waste=0.1)`. Waste is what nobody reads, what every conversation copies, and text a key holds more than once.
 
 Run several conversations of a few turns: copies show up between conversations, and growth shows up over turns. Try the demo with `python examples/bookshop.py`.
 
@@ -173,7 +173,7 @@ We read the source of 50 popular LangGraph projects: [what we found](survey/READ
 - **Libraries that connect outside Python aren't blocked**, such as some database drivers and gRPC, and neither is anything on your own machine. Give those a fake in `measure.py`: it runs three times, so a real insert would happen three times.
 - **It covers the turns you recorded.** It says how many steps they reached. Pass `--test "pytest -q"` to run your tests on each fix too.
 - **What changes by itself**, like a timestamp, is left out and named.
-- **Fixes that change what the model sees**, such as trimming messages, can't be proved this way. `fix` leaves those to you.
+- **Fixes that change what the model sees**, such as trimming messages, can't be proved this way. `fix` leaves those to you, and lists what it skipped and why.
 - It needs git, and `measure.py` in `stateweight-report/`. The skill writes that file for you.
 
 ## What it can't see

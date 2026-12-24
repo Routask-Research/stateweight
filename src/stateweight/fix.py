@@ -15,10 +15,15 @@ from pathlib import Path
 from typing import Callable
 
 from .fixes import human
-from .prove import CantProve, Crashed, baseline, checkout, compare, describe, git, place, run_once
+from .prove import CantProve, Crashed, baseline, checkout, compare, describe, find_script, git, place, run_once
 from .server import DENIED
 
-KINDS = ("dead", "duplicate", "resave")  # the rest change what the model sees, so "identical" is the wrong test
+KINDS = ("dead", "duplicate", "resave", "repeat")  # for the rest, "the turns came out identical" is the wrong test:
+_PROMPT = "fixing it changes what the model sees, so replaying can't show it's safe. Fix it by hand and judge the answers"
+WHY_NOT = {"growth": "trimming it changes what the graph remembers, so replaying can't show it's safe. Fix it by hand and judge the answers",
+           "overlap": "whoever reads the one you drop gets another text, so replaying can't show it's safe. Fix it by hand and judge the answers",
+           "idle": "these runs never read it, so replaying them can't show it's safe. Run turns that do read it first",
+           "again": "what it costs is time, which a replay doesn't measure. Fix it by hand"}
 TIMEOUT = 900
 RULES = """
 You are working in a separate checkout, on its own branch. Make the edit yourself, now.
@@ -28,6 +33,16 @@ and keeps your edit only if every turn takes the same steps, sends the model the
 - Look for every reader first. If the state really needs the key as it is, change nothing and say why.
 - Prefer a fix that doesn't ask callers to pass anything new: load shared data where it's read, through a small cached function.
 Finish with one or two plain sentences for the commit message: what you changed and why it's safe. Leave out what you couldn't run or check."""
+RESHAPE = """
+- The replay compares keys by name: one that keeps its name has to end each turn with the same value. So don't reshape {keys} in place. \
+Put the new shape in a key with a new name, move every reader to it, and remove the old key. If something outside the graph needs the old key, change nothing and say so."""
+
+
+def why_not(finding: dict) -> str:
+    """Why ``fix`` leaves a finding alone when nobody asked for it by name."""
+    if finding["kind"] in KINDS:
+        return f"it makes little difference here. To fix it anyway: stateweight fix {finding['id']}"
+    return WHY_NOT.get(finding["kind"], _PROMPT)
 
 
 def branch_name(root: Path) -> str:
@@ -67,11 +82,10 @@ def helped(finding: dict, before: dict, after: dict) -> str:
 def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py", tests: str | None = None, model: str | None = None,
         tries: int = 2, say: Callable[[str], None] = print, claude: str | None = None) -> dict:
     root, folder = root.resolve(), folder.resolve()
+    find_script(folder, script)
     claude = claude or shutil.which("claude")
     if not claude:
         raise CantProve("this needs Claude Code on your PATH. Or make the edit yourself, then run: stateweight prove")
-    if not (folder / script).exists():
-        raise FileNotFoundError(2, "no such file", str(folder / script))
     dirty = [line for line in git(root, "status", "--porcelain", "--", "*.py").splitlines() if line]
     if dirty:
         raise CantProve(f"commit or stash your changes first, so the fix starts from them ({dirty[0].split()[-1]}{' and others' if len(dirty) > 1 else ''})")
@@ -92,7 +106,7 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
         chosen = [known[i] for i in ids] if ids else [f for f in before["findings"] if f["kind"] in KINDS and f["severity"] != "low"]
         off = [f["id"] for f in chosen if f["kind"] not in KINDS]
         if off:
-            raise CantProve(f"{off[0]} changes what the model sees, so replaying can't show it's safe. Fix it by hand and judge the answers")
+            raise CantProve(f"can't fix {off[0]}: {why_not(known[off[0]])}")
         verdict = first
         for finding in chosen:
             current = {f["id"]: f for f in now["findings"]}
@@ -103,6 +117,8 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
             kept, session, why = None, None, ""
             for attempt in range(1, tries + 1):
                 rules = RULES.format(folder=folder.relative_to(root).as_posix(), turns=first["turns"])
+                if finding["kind"] == "repeat":
+                    rules += RESHAPE.format(keys=" or ".join(f"`{k}`" for k in finding["keys"]))
                 problem = current[finding["id"]]["prompt"].rsplit("\n", 1)[0]  # its last line asks for a run, which is our job here
                 ask = f"{problem}\n{rules}" if attempt == 1 or not session else (
                     f"That edit was undone, because {why}\nTry again from the original code, or change nothing if there's no safe way.")
@@ -145,7 +161,9 @@ def fix(root: Path, folder: Path, ids: list[str], *, script: str = "measure.py",
         verdict = final if commits else first
     if not commits:
         git(root, "branch", "-D", branch, check=False)  # ours, and empty
-    return {**verdict, "branch": branch if commits else None, "fixes": commits, "failed": failed, "before": before, "after": now, "words": describe(verdict)}
+    picked, left = {f["id"] for f in chosen}, {f["id"] for f in now["findings"]}
+    skipped = [{"id": f["id"], "title": f["title"], "why": why_not(f)} for f in before["findings"] if f["id"] in left - picked] if not ids else []
+    return {**verdict, "branch": branch if commits else None, "fixes": commits, "failed": failed, "skipped": skipped, "before": before, "after": now, "words": describe(verdict)}
 
 
 def _change(before: dict, after: dict) -> str:

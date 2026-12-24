@@ -7,14 +7,15 @@ import os
 from importlib import resources
 from pathlib import Path
 
-from .fixes import human
+from .fixes import human, waste_of, waste_parts
 
 NOTES = "notes.json"
 
 
 def summary(data: dict, price: float | None = None) -> str:
     s, r = data["state"], data["runs"]
-    lines = [f"{data['project']['name']}: {human(s['size'])} of state per conversation, {s['waste_share']:.0%} wasted" + (f", {human(s['repeated'])} repeated inside a key" if s.get('repeated') else ""),
+    share = waste_of(s)[2]
+    lines = [f"{data['project']['name']}: {human(s['size'])} of state per conversation, {share:.0%} wasted" + (f" ({waste_parts(s)})" if share else ""),
              f"  measured over {r['turns']} turns in {r['conversations']} conversations, {r['nodes_ran']} of {r['nodes_total']} nodes"
              + (f"; {r['failed']} turns failed part-way" if r["failed"] else ""), ""]
     source = data.get("source") or {}

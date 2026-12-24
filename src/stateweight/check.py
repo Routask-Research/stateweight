@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .fixes import human
+from .fixes import human, waste_of, waste_parts
 
 _UNITS = {"": 1, "B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3}
 
@@ -28,8 +28,9 @@ def problems(data: dict, *, state=None, waste=None, keys: dict | None = None) ->
     out = []
     if state is not None and data["state"]["max"] > size_of(state):
         out.append(f"the state reached {human(data['state']['max'])} (budget {human(size_of(state))})")
-    if waste is not None and data["state"]["waste_share"] > share_of(waste):
-        out.append(f"{data['state']['waste_share']:.0%} of the state is wasted (budget {share_of(waste):.0%})")
+    share = waste_of(data["state"])[2]
+    if waste is not None and share > share_of(waste):
+        out.append(f"{share:.0%} of the state is wasted: {waste_parts(data['state'])} (budget {share_of(waste):.0%})")
     sizes = {k["name"]: k["max"] for k in data["keys"]}
     for key, limit in (keys or {}).items():
         if sizes.get(key, 0) > size_of(limit):

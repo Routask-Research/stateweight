@@ -60,8 +60,8 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .pipe { stroke: var(--pipe); } .core { stroke: var(--bad); }
 .dots { stroke: rgba(var(--bg-rgb),.75); stroke-width: 2; stroke-dasharray: 1 11; animation: run 1s linear infinite; }
 @keyframes run { to { stroke-dashoffset: -24; } }
-.tip { fill: var(--pipe); transition: fill .3s; }
-.good .pipe { stroke: var(--good); } .good .tip { fill: var(--good); } .bad .pipe { stroke: var(--bad); } .bad .tip { fill: var(--bad); }
+#edges path.tip { fill: var(--pipe); transition: fill .3s; }  /* has to outrank #edges path, or no arrowhead shows */
+.good .pipe { stroke: var(--good); } #edges .good path.tip { fill: var(--good); } .bad .pipe { stroke: var(--bad); } #edges .bad path.tip { fill: var(--bad); }
 #edges .off { opacity: .16; }
 .elabel rect { fill: var(--bg); stroke: var(--hair); } .elabel text { fill: var(--text-3); font: 500 11px var(--sans); text-anchor: middle; dominant-baseline: central; }
 .bad .elabel text { fill: var(--bad); } .good .elabel text { fill: var(--good); }
@@ -75,7 +75,9 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 .node.t-good { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--good) 75%, transparent), 0 0 34px -12px var(--good); }
 .node.t-info { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--info) 75%, transparent); }
 .node.t-warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 75%, transparent), 0 0 34px -12px var(--warn); }
+.node.t-unknown { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-3) 75%, transparent); }
 .node.now { box-shadow: 0 0 0 2px var(--on), 0 0 0 8px rgba(var(--ink),.08); }
+.node.named { outline: 2px solid var(--on); outline-offset: 5px; }
 .node.end { width: 96px; height: 38px; border-radius: 99px; padding: 0; align-items: center; justify-content: center; background: var(--raise); color: var(--text-2); font-weight: 500; font-size: 13px; }
 .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -217,6 +219,7 @@ const rate = (x) => { const n = parseFloat(x); return n > 0 ? n : 0; };
 const byModel = (r) => Object.entries(r.unpriced.by || { unknown: r.unpriced }), toPrice = C ? byModel(C).filter(([, u]) => u.in + u.out).map(([m]) => m) : [];
 const typedFor = (r, way) => byModel(r).reduce((a, [m, u]) => a + u[way] * rate(prices[m]?.[way]), 0) / 1e6;
 const money = (r) => r.cost + typedFor(r, 'in') + typedFor(r, 'out');       // LangSmith's price, or the one typed here
+const typedPrices = () => Object.fromEntries(toPrice.map((m) => [m, Object.fromEntries(['in', 'out'].map((way) => [way, rate(prices[m]?.[way])]).filter(([, n]) => n))]).filter(([, p]) => p.in || p.out));  // for the Ask bar
 const known = () => !!C && (!C.unpriced.calls || toPrice.every((m) => rate(prices[m]?.in) > 0)), measured = () => !!C && !C.unpriced.calls;
 const weigh = (r) => known() ? money(r) : r.in + r.out, shareOf = (r) => weigh(r) / (weigh(C) || 1);
 const usd = (x) => x >= 100 ? '$' + Math.round(x).toLocaleString('en-US') : x >= 1 ? '$' + x.toFixed(2) : x > 0 ? '$' + (x >= .1 ? x.toFixed(2) : x.toPrecision(2)).replace(/e.*$/, '') : '$0';
@@ -289,10 +292,24 @@ function layout() {
   return best;
 }
 let L;
+function loop(a, z, n) {                        // an edge that goes back: under its own row, or round the outside to a row above
+  const cx = (r) => r.x + r.w / 2, cy = (r) => r.y + r.h / 2, cards = [...L.pos].filter(([c]) => !c.lane).map(([, r]) => r);
+  const row = (r) => cards.filter((q) => L.down ? Math.abs(cy(q) - cy(r)) < 1 : q.band === r.band), mine = row(a), theirs = row(z);
+  const end = (r, mates, y, s, gap) => {        // between a card and the free space at y: straight, or beside the card if another one is in the way
+    const up = y < r.y, x = cx(r) + s * 26, side = s > 0 ? r.x + r.w : r.x, at = cy(r) + (up ? -30 : 30);
+    return mates.some((q) => q !== r && x > q.x && x < q.x + q.w && (up ? q.y < r.y : q.y > r.y)) ? [[side + s * 22, y], [side + s * 22, at], [side + s * gap, at]] : [[x, y], [x, up ? r.y - gap : r.y + r.h + gap]]; };
+  if (mine.includes(z)) {
+    const y = Math.max(...mine.filter((q) => q.x + q.w >= Math.min(a.x, z.x) && q.x <= Math.max(a.x + a.w, z.x + z.w)).map((q) => q.y + q.h)) + 30;
+    return [...end(a, mine, y, 1, 0).reverse(), ...end(z, theirs, y, -1, 8)];
+  }
+  const s = L.down ? (cx(a) + cx(z) > L.box.w ? 1 : -1) : z.dir, x = s > 0 ? Math.max(...cards.map((q) => q.x + q.w)) + 54 + n * 26 : Math.min(...cards.map((q) => q.x)) - 54 - n * 26;  // the side where z's row folds: lines between the rows aren't crossed
+  const from = end(a, mine, Math.max(...mine.map((q) => q.y + q.h)) + 44, s, 0), to = end(z, theirs, Math.min(...theirs.map((q) => q.y)) - 40, s, 8);
+  return [...from.reverse(), [x, from[from.length - 1][1]], [x, to[0][1]], ...to];
+}
 function route(chain) {                         // corner points of an edge, before rounding
   const p = chain.path.map((c) => L.pos.get(c)), pts = [], a0 = p[0], z = p[p.length - 1];
   const cx = (r) => r.x + r.w / 2, cy = (r) => r.y + r.h / 2;
-  if (chain.back) { const y = Math.max(a0.y + a0.h, z.y + z.h) + 30; return [[cx(a0) + 26, a0.y + a0.h], [cx(a0) + 26, y], [cx(z) - 26, y], [cx(z) - 26, z.y + z.h + 8]]; }
+  if (chain.back) return loop(a0, z, L.chains.filter((c) => c.back).indexOf(chain) % 4);
   for (let i = 0; i + 1 < p.length; i++) {
     const a = p[i], b = p[i + 1], tail = i + 2 === p.length ? 8 : 0;
     if (L.down) { const y1 = a.y + a.h, y2 = b.y - tail, m = (y1 + b.y) / 2; pts.push([cx(a), y1], [cx(a), m], [cx(b), m], [cx(b), y2]); }
@@ -317,6 +334,7 @@ const reach = {};
 ids.forEach((i) => { const seen = new Set(), go = [i]; while (go.length) { const x = go.pop(); if (seen.has(x)) continue; seen.add(x); go.push(...out[x]); } reach[i] = seen; });
 const readsAt = (id, k) => N[id] && (N[id].reads.includes(k) || N[id].routes_on.includes(k));
 const readAhead = (id, k) => K[k]?.status === 'output' || [...reach[id]].some((x) => readsAt(x, k));
+const unknownAhead = (id, k) => K[k]?.status !== 'dead' && [...reach[id]].some((x) => N[x]?.opaque && N[x].carried[k]);  // a step nobody can see into may read it
 const carriedInto = (id) => id === END ? finals : N[id]?.carried || {};
 const wastedAt = (id) => id === END ? Object.fromEntries(D.keys.filter((k) => k.waste).map((k) => [k.name, k.size])) : N[id]?.wasted || {};
 const heaviest = Math.max(1, ...ids.map((i) => sum(carriedInto(i))));
@@ -336,16 +354,24 @@ function nodeCard(n, i) {
 function drawMap() {
   L = layout();
   $('nodes').innerHTML = ids.map(nodeCard).join('');
-  $('edges').innerHTML = L.chains.map((c, i) => { const pts = route(c), d = rounded(pts), e = pts[pts.length - 1], f = [...pts].reverse().find((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 1), a = Math.atan2(e[1] - f[1], e[0] - f[0]) * 180 / Math.PI;
-    return `<g data-e="${i}"><path class="pipe" d="${d}"/><path class="core" d="${d}"/><path class="dots" d="${d}"/><path class="tip" style="stroke:none" d="M-3,-9L9,0L-3,9Z" transform="translate(${e}) rotate(${a})"/></g>`; }).join('');
+  L.routes = L.chains.map(route);
+  const xs = L.routes.flat().map((q) => q[0]), ys = L.routes.flat().map((q) => q[1]);  // the lines go further out than the cards
+  L.x = Math.min(0, ...xs.map((x) => x - 10)); L.y = Math.min(0, ...ys.map((y) => y - 10)); L.w = Math.max(L.box.w, ...xs.map((x) => x + 10)) - L.x; L.h = Math.max(L.box.h, ...ys.map((y) => y + 10)) - L.y;
+  $('edges').innerHTML = L.chains.map((c, i) => `<g data-e="${i}"><path class="pipe"/><path class="core"/><path class="dots"/><path class="tip" style="stroke:none" d="M-12,-9L0,0L-12,9Z"/></g>`).join('');
   document.querySelectorAll('.node[data-n]').forEach((el) => el.onclick = () => { if (N[el.dataset.n] && !moved) pickNode(el.dataset.n); });
   paint(); fit();
+}
+function drawLine(g, pts, width) {              // the line stops where its arrowhead starts, and both grow with the weight
+  const e = pts[pts.length - 1], f = [...pts].reverse().find((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 1), len = Math.hypot(e[0] - f[0], e[1] - f[1]), u = [(e[0] - f[0]) / len, (e[1] - f[1]) / len];
+  const size = (5.5 + width * .55) / 9, cut = Math.min(12 * size - 6, len * .8), d = rounded([...pts.slice(0, pts.indexOf(f) + 1), [e[0] - u[0] * cut, e[1] - u[1] * cut]]);
+  [0, 1, 2].forEach((i) => g.children[i].setAttribute('d', d));
+  g.children[3].setAttribute('transform', `translate(${e[0] + u[0] * 5},${e[1] + u[1] * 5}) rotate(${Math.atan2(u[1], u[0]) * 180 / Math.PI}) scale(${size.toFixed(3)})`);
 }
 function tagsFor(id, keys) {
   const n = N[id]; if (!n) return [];
   const put = keys.some((k) => n.writes[k] && n.writes[k].times > n.writes[k].same), again = keys.filter((k) => n.writes[k]?.same), read = keys.some((k) => readsAt(id, k)), has = keys.some((k) => n.carried[k]);
   const t = []; if (put) t.push(['Put in here', '--info', 't-info']); if (again.length) t.push(['Saved again', '--warn', 't-warn']); if (read) t.push(['Read here', '--good', 't-good']);
-  if (!t.length && has) t.push(['Carried, not read', '--bad', 't-bad']); return t;
+  if (!t.length && has) t.push(n.opaque ? ['Unknown', '--text-3', 't-unknown'] : ['Carried, not read', '--bad', 't-bad']); return t;
 }
 function paint() {
   const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node;
@@ -354,7 +380,7 @@ function paint() {
     if (!n) return;
     const carried = step && step.node === id ? step.carried : n.carried, total = sum(carried), show = tracing ? keys.reduce((a, k) => a + (carried[k] || 0), 0) : total;
     const reads = Object.keys(carried).filter((k) => step && step.node === id ? step.reads.includes(k) || step.routes_on.includes(k) : readsAt(id, k)), used = reads.reduce((a, k) => a + carried[k], 0), waste = sum(n.wasted);
-    const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
+    const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : n.opaque ? '--text-3' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
     el.querySelector('.bar').innerHTML = seg.map(([v, c]) => `<i style="width:${total ? Math.max(0, v) / total * 100 : 0}%;background:${c ? `var(${c})` : 'rgba(var(--ink),.2)'}"></i>`).join('');
     const names = tracing ? '' : reads.length ? 'Reads ' + reads.join(', ') : n.opaque ? 'What it reads is unknown' : n.whole ? 'Copies the whole state' : 'Reads nothing';
     el.querySelector('.desc').textContent = tracing ? `${kb(show)} of the ${kb(total)} it receives` : n.summary || names; el.querySelector('.desc').title = n.summary || names;
@@ -364,13 +390,14 @@ function paint() {
     const dear = !tracing && !step && top === id; el.querySelector('.mark').innerHTML = dear ? `<span class="dear" title="${pct(shareOf(C.nodes.find((c) => c.node === id)))} of all ${known() ? 'model spending' : 'model tokens'} in these runs">${COIN}Costliest step · ${pct(shareOf(C.nodes.find((c) => c.node === id)))}</span>` : '';
     if (dear) el.classList.add('is-dear');
     if (S.node === id) el.classList.add('sel');
+    if (S.finding?.nodes.length) { if (S.finding.nodes.includes(id)) { el.classList.add('named'); el.classList.remove('off'); } else if (!tracing) el.classList.add('off'); }
     if (step) el.classList.add(step.node === id ? 'now' : 'off');
   });
   document.querySelectorAll('#edges g[data-e]').forEach((g) => {
     const { e } = L.chains[g.dataset.e], carried = carriedInto(e.to), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
     let total = sum(carried), bad = sum(wastedAt(e.to));
-    if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); bad = keys.reduce((a, k) => a + (carried[k] && !readAhead(e.to, k) ? carried[k] : 0), 0); if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else g.classList.add(bad * 2 > total ? 'bad' : 'good'); }
-    pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
+    if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); const unread = keys.filter((k) => carried[k] && !readAhead(e.to, k)), weight = (ks) => ks.reduce((a, k) => a + carried[k], 0), unknown = weight(unread.filter((k) => unknownAhead(e.to, k))); bad = weight(unread) - unknown; if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else if (bad * 2 > total) g.classList.add('bad'); else if ((bad + unknown) * 2 <= total) g.classList.add('good'); }
+    drawLine(g, L.routes[g.dataset.e], thick(total)); pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
     if (step) g.classList.toggle('off', !(e.to === step.node));
   });
   paintKeys(step);
@@ -379,7 +406,7 @@ function paint() {
 function keyRow(name, size, max, extra = '', cls = '') { const k = K[name]; if (!k) return ''; return `<button class="key ${cls}" data-k="${esc(name)}" style="${color(k)}" title="${esc(k.summary || STATUS[look(k)][1])}"><b>${esc(name)}</b><span>${extra}${kb(size)}</span><span class="bar"><i style="width:${size / max * 100}%;background:var(--c)"></i></span></button>`; }
 function paintKeys(step) {
   const sizes = step ? { ...step.carried, ...Object.fromEntries(Object.entries(step.writes).map(([k, w]) => [k, w.size])) } : finals, max = Math.max(1, ...Object.values(finals), ...Object.values(sizes));
-  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : '';
+  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : N[step.node]?.opaque && step.carried[k.name] ? '<em style="--c:var(--text-3)">unknown</em>' : '';
     return keyRow(k.name, sizes[k.name] || 0, max, m, S.keys.length ? (S.keys.includes(k.name) ? 'on' : 'off') : step && !m ? 'off' : ''); }).join('');
   bindKeys($('keys'));
 }
@@ -461,11 +488,12 @@ function drawPrompts() {
   }).join('');
   box.querySelectorAll('.tile[data-k]').forEach((t) => t.onclick = () => K[t.dataset.k] && pickKey(t.dataset.k));
 }
+const wasteOf = (s) => s.size ? Math.min(1, (s.waste + (s.repeated || 0)) / s.size) : 0;  // the same sum as waste_of in fixes.py
 function wastePanel() {
-  const s = D.state, extra = s.waste + (s.repeated || 0), share = s.size ? Math.min(1, extra / s.size) : 0, first = D.findings.filter((f) => f.severity !== 'low'), rest = D.findings.filter((f) => f.severity === 'low'), b = D.before, r = D.runs;
+  const s = D.state, share = wasteOf(s), first = D.findings.filter((f) => f.severity !== 'low'), rest = D.findings.filter((f) => f.severity === 'low'), b = D.before, r = D.runs;
   let h = `<div class="kind"><span>Waste</span></div><div class="big"><b style="color:var(${share >= .2 ? '--bad' : share >= .05 ? '--warn' : '--good'})">${pct(share)}</b><span>of this state is ${s.repeated && !s.waste ? 'repeated text' : 'wasted'}</span></div><div class="bar" style="margin-bottom:10px"><i style="width:${share * 100}%;background:var(--bad)"></i><i style="width:${100 - share * 100}%;background:var(--good)"></i></div><p>${s.waste || !s.repeated ? `${kb(s.waste)} of the ${kb(s.size)} each conversation holds is either read by nobody or a copy every conversation has.` : ''}${s.repeated ? ` About ${kb(s.repeated)}${s.waste ? '' : ` of the ${kb(s.size)} each conversation holds`} is a second copy of text the same key already has.` : ''}</p>`;
   h += proofCard();
-  if (b && (b.size !== s.size || b.waste_share !== s.waste_share)) { const good = s.size <= b.size; h += `<div class="note"><b>Since the last run</b>State ${kb(b.size)} → ${kb(s.size)}, <span style="color:var(${good ? '--good' : '--bad'})">${b.size ? pct(Math.abs(1 - s.size / b.size)) : ''} ${good ? 'lighter' : 'heavier'}</span>. Waste ${pct(b.waste_share)} → ${pct(s.waste_share)}.</div>`; }
+  if (b && (b.size !== s.size || wasteOf(b) !== share)) { const good = s.size <= b.size; h += `<div class="note"><b>Since the last run</b>State ${kb(b.size)} → ${kb(s.size)}, <span style="color:var(${good ? '--good' : '--bad'})">${b.size ? pct(Math.abs(1 - s.size / b.size)) : ''} ${good ? 'lighter' : 'heavier'}</span>. Waste ${pct(wasteOf(b))} → ${pct(share)}.</div>`; }
   if (first.length) h += '<h3>Fix these first</h3>' + first.map(findingCard).join('');
   if (rest.length) h += '<h3>Good to tidy up</h3>' + rest.map(findingCard).join('');
   if (!D.findings.length) h += '<div class="card"><b>Nothing to fix.</b> Every key is read, and nothing is saved twice.</div>';
@@ -473,11 +501,11 @@ function wastePanel() {
   h += `<h3>How this was measured</h3><p style="font-size:12.5px">${r.turns} turn${r.turns > 1 ? 's' : ''} in ${r.conversations} conversation${r.conversations > 1 ? 's' : ''}, reaching ${r.nodes_ran} of ${r.nodes_total} nodes. ${r.failed ? `<b>${r.failed} turn${r.failed > 1 ? 's' : ''} failed part-way</b>, so what comes after isn’t measured. ` : ''}${r.searched_code ? `Unused keys were checked against ${r.files} code file${r.files > 1 ? 's' : ''}.` : 'The project’s code wasn’t searched, so nothing is called unused for certain.'} ${D.source?.kind === 'langsmith' ? `Read from LangSmith traces, not a live run. Sizes come from the traces. ${D.source.code ? 'Who reads each key is worked out from the code, so a step may be shown reading a key it only reads sometimes.' : 'Traces don’t say who reads each key.'} ` : ''}Saver: ${esc(D.saver.name || 'none')}. This page holds key names and sizes, never values.</p>${legend()}`;
   return h;
 }
-const legend = () => `<h3>Reading the map</h3><div class="legend"><div><i style="--c:var(--pipe)"></i>State moving between steps: thicker is heavier</div><div><i style="--c:var(--bad)"></i>Waste, or a key nobody ahead will read</div><div><i style="--c:var(--good)"></i>On its way to a step that reads it</div>${dearest() ? '<div><i style="--c:var(--dear)"></i>The step that spends the most on the model</div>' : ''}</div>`;
+const legend = () => `<h3>Reading the map</h3><div class="legend"><div><i style="--c:var(--pipe)"></i>State moving between steps: thicker is heavier</div><div><i style="--c:var(--bad)"></i>Waste, or a key nobody ahead will read</div><div><i style="--c:var(--good)"></i>On its way to a step that reads it</div>${D.nodes.some((n) => n.opaque) ? '<div><i style="--c:var(--text-3)"></i>Unknown: stateweight can’t see into that step</div>' : ''}${dearest() ? '<div><i style="--c:var(--dear)"></i>The step that spends the most on the model</div>' : ''}</div>`;
 function keyPanel(k) {
-  const fs = D.findings.filter((f) => f.keys.includes(k.name)), carriers = D.nodes.filter((n) => n.carried[k.name] && !readsAt(n.id, k.name)).length;
+  const fs = D.findings.filter((f) => f.keys.includes(k.name)), unread = D.nodes.filter((n) => n.carried[k.name] && !readsAt(n.id, k.name)), hidden = unread.filter((n) => n.opaque).length, carriers = unread.length - hidden;
   return `<div class="kind"><span>State key</span>${close}</div><h2 class="mono">${esc(k.name)}</h2><p>${rich(k.summary)}</p><div class="row" style="margin-bottom:12px"><span class="pill">${kb(k.size)}</span><span class="pill">${pct(k.size / Math.max(1, D.state.size))} of the state</span><span class="pill c" style="${color(k)}">${STATUS[look(k)][1]}</span></div>
-  <div class="list">${line('Put in by', k.written_by)}${line('Read by', k.read_by)}<div>Carried unread through <b>${carriers}</b> step${carriers === 1 ? '' : 's'}</div>${Object.keys(k.rewrites).length ? line('Saved again, unchanged, by', Object.keys(k.rewrites)) : ''}${k.same_in > 1 ? `<div>The same value was in ${k.same_in} of ${k.conversations} conversations</div>` : ''}</div>
+  <div class="list">${line('Put in by', k.written_by)}${line('Read by', k.read_by)}<div>Carried unread through <b>${carriers}</b> step${carriers === 1 ? '' : 's'}</div>${hidden ? `<div>Unknown in <b>${hidden}</b> step${hidden === 1 ? '' : 's'} that stateweight can’t see into</div>` : ''}${Object.keys(k.rewrites).length ? line('Saved again, unchanged, by', Object.keys(k.rewrites)) : ''}${k.same_in > 1 ? `<div>The same value was in ${k.same_in} of ${k.conversations} conversations</div>` : ''}</div>
   ${k.blind.length ? `<p class="careful" style="margin-top:10px;color:var(--warn)">${rich('`' + k.blind.join('`, `') + '`')} handled the whole state at once, so it may read this unseen.</p>` : ''}
   ${sentLine(k.name)}
   ${k.growth.length ? `<h3>Size after each turn</h3>${spark(k.growth)}` : ''}${k.in_code.length ? `<h3>Read in code</h3><div class="list">${k.in_code.map((w) => `<code>${esc(w.file)}:${w.line}</code>`).join('')}</div>` : ''}${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}${legend()}`;
@@ -510,7 +538,7 @@ function openPanel(yes) { document.body.classList.toggle('nopanel', !yes); $('b-
 function openCheck() { stop(); Object.assign(S, { keys: [], node: null, finding: null, panel: 'check' }); openPanel(true); drawPanel(); paint(); }
 function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); Object.assign(S, { keys: [k], node: null, finding: null, panel: 'key' }); openPanel(true); drawPanel(); paint(); }
 function pickNode(n) { stop(); Object.assign(S, { keys: [], node: n, finding: null, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
-function showFinding(f) { if (!f.keys.length && N[f.nodes[0]]) { view('map'); return pickNode(f.nodes[0]); } stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); paint(); }
+function showFinding(f) { stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); $('panel').querySelector('.card.on')?.scrollIntoView({ block: 'nearest' }); paint(); }
 function reset() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste' }); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
 async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Copied. Paste it into Claude Code or Codex.'); }
 let toastTimer; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
@@ -524,7 +552,7 @@ function replay() {
   const t = D.trace[S.turn], s = t.steps[S.step], w = Object.entries(s.writes), fresh = w.filter(([, x]) => !x.same).map(([k]) => k), same = w.filter(([, x]) => x.same), reads = [...new Set([...s.reads, ...s.routes_on])];
   $('play').hidden = false;
   $('play').innerHTML = `<div class="w">Step ${S.step + 1} of ${t.steps.length} · <select aria-label="Turn">${D.trace.map((x, i) => `<option value="${i}" ${i === S.turn ? 'selected' : ''}>Turn ${x.turn}: ${esc(x.conversation)}</option>`).join('')}</select></div><div class="row"><button class="btn icon soft" data-p="-1" aria-label="Previous step">←</button><button class="btn icon soft" data-p="play" aria-label="Play or pause">${timer ? '❚❚' : '▶'}</button><button class="btn icon soft" data-p="1" aria-label="Next step">→</button><button class="btn icon soft" data-p="x" aria-label="Close">✕</button></div>
-  <div class="s"><b>${esc(N[s.node]?.label || s.node)}</b> gets ${kb(sum(s.carried))} and ${D.source?.kind === 'langsmith' ? 'can read' : 'reads'} ${reads.length ? `${listed(reads)} (${kb(reads.reduce((a, k) => a + (s.carried[k] || 0), 0))})` : 'nothing'}.${fresh.length ? ` It saves ${listed(fresh)}.` : ''}${same.length ? ` <span style="color:var(--warn)">It saves ${listed(same.map(([k]) => k))} again, unchanged (${kb(same.reduce((a, [, x]) => a + x.size, 0))}).</span>` : ''}${s.failed ? ' It failed.' : ''}</div><div class="steps">${t.steps.map((_, i) => `<button aria-label="Step ${i + 1}" data-s="${i}" class="${i <= S.step ? 'on' : ''}"><i></i></button>`).join('')}</div>`;
+  <div class="s"><b>${esc(N[s.node]?.label || s.node)}</b> gets ${kb(sum(s.carried))}${N[s.node]?.opaque && !reads.length ? '. What it reads is unknown' : ` and ${D.source?.kind === 'langsmith' ? 'can read' : 'reads'} ${reads.length ? `${listed(reads)} (${kb(reads.reduce((a, k) => a + (s.carried[k] || 0), 0))})${N[s.node]?.opaque ? '. What else it reads is unknown' : ''}` : 'nothing'}`}.${fresh.length ? ` It saves ${listed(fresh)}.` : ''}${same.length ? ` <span style="color:var(--warn)">It saves ${listed(same.map(([k]) => k))} again, unchanged (${kb(same.reduce((a, [, x]) => a + x.size, 0))}).</span>` : ''}${s.failed ? ' It failed.' : ''}</div><div class="steps">${t.steps.map((_, i) => `<button aria-label="Step ${i + 1}" data-s="${i}" class="${i <= S.step ? 'on' : ''}"><i></i></button>`).join('')}</div>`;
   $('play').querySelector('select').onchange = (e) => { S.turn = +e.target.value; S.step = 0; replay(); };
   $('play').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { S.step = +b.dataset.s; replay(); });
   $('play').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { const p = b.dataset.p; if (p === 'x') { stop(); paint(); } else if (p === 'play') { if (timer) { clearInterval(timer); timer = null; } else { if (S.step === t.steps.length - 1) S.step = 0; timer = setInterval(() => { if (S.step >= D.trace[S.turn].steps.length - 1) { clearInterval(timer); timer = null; } else S.step++; replay(); }, 1900); } replay(); } else { S.step = Math.min(t.steps.length - 1, Math.max(0, S.step + +p)); replay(); } });
@@ -556,15 +584,15 @@ function view(v) {
 let moved = false;
 function move(anim) { $('world').classList.toggle('anim', !!anim); const z = S.zoom; $('world').style.transform = `translate(${z.x}px,${z.y}px) scale(${z.k})`; $('stage').style.backgroundPosition = `${z.x}px ${z.y}px`; }
 function fit(anim) {
-  const wide = innerWidth > 820, left = wide ? $('dock').offsetWidth + 40 : 16, right = document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40, w = innerWidth - left - right, h = innerHeight - 190, k = Math.min(w / L.box.w, h / L.box.h, 1.05);
-  S.zoom = { k, x: left + (w - L.box.w * k) / 2, y: 88 + (h - L.box.h * k) / 2 }; move(anim);
+  const wide = innerWidth > 820, left = wide ? $('dock').offsetWidth + 40 : 16, right = document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40, w = innerWidth - left - right, h = innerHeight - 190, k = Math.min(w / L.w, h / L.h, 1.05);
+  S.zoom = { k, x: left + (w - L.w * k) / 2 - L.x * k, y: 88 + (h - L.h * k) / 2 - L.y * k }; move(anim);
 }
 function zoom(f, x = innerWidth / 2, y = innerHeight / 2, anim) { const z = S.zoom, k = Math.min(2.5, Math.max(.08, z.k * f)); z.x = x - (x - z.x) * k / z.k; z.y = y - (y - z.y) * k / z.k; z.k = k; move(anim); }
 $('stage').addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= 40) zoom(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); else { S.zoom.x -= e.deltaX; S.zoom.y -= e.deltaY; move(); } }, { passive: false });
 let drag = null;
 $('stage').onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, zx: S.zoom.x, zy: S.zoom.y }; moved = false; };
 addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) { moved = true; $('stage').classList.add('panning'); } if (moved) { S.zoom.x = drag.zx + dx; S.zoom.y = drag.zy + dy; move(); } });
-addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node)) reset(); drag = null; $('stage').classList.remove('panning'); });
+addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node || S.finding)) reset(); drag = null; $('stage').classList.remove('panning'); });
 $('z-in').onclick = () => zoom(1.25, undefined, undefined, true); $('z-out').onclick = () => zoom(.8, undefined, undefined, true); $('z-fit').onclick = () => fit(true);
 $('v-map').onclick = () => view('map'); $('v-sizes').onclick = () => view('sizes'); ['prompts', 'cost'].forEach((v) => $('v-' + v).onclick = () => { reset(); openPanel(true); view(v); });
 $('b-check').onclick = () => S.panel === 'check' && !document.body.classList.contains('nopanel') ? reset() : openCheck();
@@ -582,12 +610,13 @@ $('q').placeholder = 'Ask, or try “what if…”'; $('engine').textContent = S
 $('q').oninput = () => $('send').disabled = !$('q').value.trim();
 $('ask').onsubmit = async (e) => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
-  if (!SERVER?.claude) return copy(`${q}\n\nAnswer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
+  const typed = typedPrices();
+  if (!SERVER?.claude) return copy(`${q}\n\n${Object.keys(typed).length ? `My model prices, in dollars per million tokens: ${JSON.stringify(typed)}\n\n` : ''}Answer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
   $('q').value = ''; $('send').disabled = true; $('q').disabled = true; $('answer').hidden = false;
   const show = (a) => { $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" aria-label="Close answer">✕</button></div><div class="a">${a}</div>`; $('answer').querySelector('button').onclick = () => { $('answer').hidden = true; reset(); }; };
   show('<span style="color:var(--text-3)">Reading the measurements and your code…</span>');
   try {
-    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session }) }), a = await r.json();
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session, prices: typed }) }), a = await r.json();
     if (!r.ok) throw new Error(a.error || 'Something went wrong.');
     session = a.session; show(rich(a.answer)); const keys = (a.keys || []).filter((k) => K[k]); if (keys.length) { Object.assign(S, { keys, node: null, finding: null, panel: 'waste' }); view('map'); paint(); }
   } catch (err) { show(`<span style="color:var(--bad)">${esc(err.message)}</span>`); }

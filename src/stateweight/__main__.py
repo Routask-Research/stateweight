@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .check import problems
-from .fixes import human
+from .fixes import human, waste_change, waste_of, waste_parts
 from .report import build, record, summary
 from .scan import scan
 
@@ -103,8 +103,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.command == "check":
             if not (a.state or a.waste or a.key):
                 parser.error("give at least one budget: --state, --waste or --key")
-            over = problems(data, state=a.state, waste=a.waste, keys=dict(k.rsplit("=", 1) for k in a.key))
+            over = problems(data, state=a.state, waste=a.waste, keys=_budgets(a.key, data))
             print("\n".join(f"over budget: {o}" for o in over) or "within budget")
+            if a.waste and not over:
+                print(f"  {waste_of(data['state'])[2]:.0%} of the state is wasted: {waste_parts(data['state'])}")
             return 1 if over else 0
     except FileNotFoundError as err:
         print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/.", file=sys.stderr)
@@ -113,6 +115,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"stateweight: {err}", file=sys.stderr)
         return 2
     return 0
+
+
+def _budgets(given: list[str], data: dict) -> dict[str, str]:
+    """--key NAME=SIZE, checked: a budget for a key that isn't there would always pass."""
+    known, out = [k["name"] for k in data["keys"]], {}
+    for text in given:
+        name, sep, size = text.rpartition("=")
+        if not (sep and name and size):
+            raise ValueError(f"--key {text} needs a name and a size, like --key {(known or ['messages'])[0]}=10KB")
+        if name not in known:
+            raise ValueError(f"--key {text}: there's no key {name!r} in this measurement. It has {', '.join(known[:12])}"
+                             + (f" and {len(known) - 12} more" if len(known) > 12 else ""))
+        out[name] = size
+    return out
 
 
 def _scan(root: str) -> int:
@@ -207,9 +223,13 @@ def _fix(a: argparse.Namespace) -> int:
 
     root = Path(a.root)
     found = fix(root, root / a.folder, a.ids, script=a.script, tests=a.test, model=a.model, say=lambda t: print(t, flush=True))
-    before, after = found.pop("before"), found.pop("after")
+    before, after, skipped = found.pop("before"), found.pop("after"), found.pop("skipped")
+    if skipped:
+        print("\nSkipped, still open:")
+        for f in skipped:
+            print(f"  [{f['id']}] {f['title'].replace('`', '')}\n    {f['why']}.")
     if not found["fixes"]:
-        print("\nNothing was changed." + ("" if found["failed"] else " There's nothing here that needs fixing."))
+        print("\nNothing was changed." + ("" if before["findings"] else " There's nothing here that needs fixing."))
         return 1 if found["failed"] else 0
     print(f"\n{found['words']}\n{weights(before, after)}")
     out = record(after, before, found, root / a.folder)
@@ -221,7 +241,7 @@ def _fix(a: argparse.Namespace) -> int:
 def _compare(folder: Path, now: dict) -> int:
     before = json.loads((folder / "previous.json").read_text(encoding="utf-8"))
     a, b = before["state"], now["state"]
-    print(f"State   {human(a['size'])} -> {human(b['size'])}\nWaste   {a['waste_share']:.0%} -> {b['waste_share']:.0%}")
+    print(f"State   {human(a['size'])} -> {human(b['size'])}\nWaste   {waste_change(a, b)}")
     print(f"Stored  {human(before['storage']['changed_per_turn'])} -> {human(now['storage']['changed_per_turn'])} a turn, if only changed keys are saved")
     if before.get("prompts") and now.get("prompts"):
         print(f"Prompts {before['prompts']['per_turn']:,} -> {now['prompts']['per_turn']:,} tokens a turn")
