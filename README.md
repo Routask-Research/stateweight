@@ -15,6 +15,8 @@ LangGraph hands the state to every step and saves it as the conversation goes. I
 
 **State Weight shows you what's heavy, which step put it there, who reads it, and what it costs.** It runs on your machine.
 
+Design based on [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith (MIT), which maps whole codebases. See [NOTICE.md](NOTICE.md).
+
 ![The map: every pipe is as thick as the state it carries, and waste is red](docs/images/map.png)
 
 ## Quick start
@@ -202,6 +204,6 @@ Python 3.11+ and langgraph 0.6+. Tested on langgraph 0.6, 1.0, 1.1, 1.2 and 1.3.
 
 The project is State Weight. The package, the command and the plugin are `stateweight`.
 
-## Credits
+## Licence
 
-The look and the skill's flow follow [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith, which maps whole codebases. See [NOTICE.md](NOTICE.md). Not affiliated with Floorplan or LangChain. MIT licence.
+MIT. Not affiliated with Floorplan or LangChain.

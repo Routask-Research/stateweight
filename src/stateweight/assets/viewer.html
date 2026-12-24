@@ -106,7 +106,7 @@ header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-inde
 #panel { position: fixed; top: 68px; right: 16px; bottom: 16px; width: var(--panel); border-radius: 24px; overflow: auto; z-index: 5; padding: 20px; transition: transform .4s var(--ease), opacity .3s; }
 body.nopanel #panel { transform: translateX(24px); opacity: 0; pointer-events: none; visibility: hidden; }
 #panel h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; overflow-wrap: anywhere; }
-#panel h3 { margin: 22px 0 9px; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+#panel .credit { margin: 24px 0 0; font-size: 12px; color: var(--text-3); } .credit a { color: inherit; } #panel h3 { margin: 22px 0 9px; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
 #panel p { margin: 0 0 10px; color: var(--text-2); } #panel p code { overflow-wrap: anywhere; }
 .kind { display: flex; justify-content: space-between; align-items: center; color: var(--text-3); font-size: 12.5px; margin-bottom: 8px; min-height: 30px; }
 .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; } .big b { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -.04em; } .big span { color: var(--text-2); }
@@ -547,8 +547,9 @@ function nodePanel(n) {
   ${n.opaque ? `<p style="margin-top:10px">${D.source?.kind === 'langsmith' ? 'Its code wasn’t found, so what it reads is unknown.' : 'This step is a subgraph or an object stateweight can’t look inside, so only its input and output are measured.'}</p>` : ''}${costOf(n.id)}${sentBy(n.id)}<h3>Reads</h3><div class="list">${rows(reads) || `<div>${n.opaque ? 'Unknown' : 'Nothing'}</div>`}</div><h3>${n.opaque ? 'Receives' : 'Carries without reading'}</h3><div class="list">${rows(rest) || '<div>Nothing</div>'}</div><h3>Saves</h3><div class="list">${Object.entries(n.writes).map(([k, w]) => keyRow(k, w.size, Math.max(1, ...Object.values(n.writes).map((x) => x.size)), w.same ? '<em style="--c:var(--warn)">unchanged</em>' : '')).join('') || '<div>Nothing</div>'}</div>${todo(fs)}`;
 }
 const sentBy = (id) => { const s = P?.sites.find((x) => x.node === id); return s ? `<h3>Sends to the model</h3><p>${tk(s.tokens)} a call: ${[...s.keys.filter((k) => k.tokens).map((k) => `<code>${esc(k.name)}</code> ${pct(k.tokens / s.tokens)}`), `not from the state ${pct((s.rest + s.tools) / s.tokens)}`].join(', ')}.</p>` : ''; };
+const CREDIT = '<p class="credit">Design based on <a href="https://github.com/haydenschmitty/floorplan" target="_blank" rel="noopener">Floorplan by Hayden Smith</a> (MIT)</p>';  // see NOTICE.md
 function drawPanel(keep) {
-  const p = $('panel'), top = p.scrollTop; p.innerHTML = S.node ? nodePanel(N[S.node]) : S.panel === 'key' && K[S.keys[0]] ? keyPanel(K[S.keys[0]]) : S.panel === 'check' ? checkPanel() : S.view === 'prompts' ? promptPanel() : S.view === 'cost' ? costPanel() : wastePanel(); p.scrollTop = keep ? top : 0;
+  const p = $('panel'), top = p.scrollTop; p.innerHTML = S.node ? nodePanel(N[S.node]) : S.panel === 'key' && K[S.keys[0]] ? keyPanel(K[S.keys[0]]) : S.panel === 'check' ? checkPanel() : S.view === 'prompts' ? promptPanel() : S.view === 'cost' ? costPanel() : wastePanel(); p.innerHTML += CREDIT; p.scrollTop = keep ? top : 0;
   bindPanel(p);
   p.querySelectorAll('[data-price]').forEach((box) => box.oninput = () => { const m = toPrice[box.dataset.price]; prices[m] = { ...prices[m], [box.dataset.way]: box.value.replace(',', '.') }; try { localStorage.setItem('stateweight-prices', JSON.stringify(prices)); } catch {} repriced(box); });
 }

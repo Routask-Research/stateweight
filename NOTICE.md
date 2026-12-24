@@ -3,7 +3,13 @@
 ## Floorplan
 
 The map's look (colour palette, cards, floating panels, Ask bar) and the shape of the skill follow
-[Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith. The viewer, layout, server
+[Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith. So do these ways of working with it:
+
+- a finding has "Show on map" next to "Fix with Claude", which copies a ready-made prompt, as in Floorplan's Health panel;
+- a finding can be put aside as "Not a problem", with a reason;
+- an answer from the Ask bar names cards on the map, with a note on each, and clicking a name selects its card.
+
+The viewer, layout, server
 and skill text here are written for stateweight; the style values are adapted from Floorplan's, under
 its licence:
 

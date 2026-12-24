@@ -146,6 +146,25 @@ def test_show_on_map_marks_every_step_a_finding_names(viewer):
         assert len(said["cache:unread"]["off"]) == 5  # the steps it isn't about
 
 
+CREDIT = 'Design based on <a href="https://github.com/haydenschmitty/floorplan" target="_blank" rel="noopener">Floorplan by Hayden Smith</a> (MIT)'
+
+
+def test_the_credit_is_at_the_foot_of_every_panel(viewer):
+    panels = viewer("""const out = [], see = () => out.push($('panel').innerHTML); see(); pickNode('Trader'); see(); pickKey('messages'); see(); showFinding(D.findings[0]); see(); openCheck(); see();
+      for (const v of ['prompts', 'cost']) { $('v-' + v).onclick(); see(); } return out;""")
+    assert len(panels) == 7 and all(p.endswith(f'<p class="credit">{CREDIT}</p>') for p in panels)
+
+
+def test_an_exported_report_carries_the_credit(tmp_path):
+    from stateweight.report import write
+
+    page = write(json.loads(ROUNDS.read_text(encoding="utf-8")), tmp_path / "report").read_text(encoding="utf-8")
+    assert CREDIT in page
+    root = Path(__file__).parent.parent
+    readme, notice = ((root / f).read_text(encoding="utf-8") for f in ("README.md", "NOTICE.md"))
+    assert -1 < readme.index("by Hayden Smith (MIT)") < readme.index("docs/images/") and "Show on map" in notice and "Not a problem" in notice
+
+
 ANSWER = {"title": "What makes the debate heavy", "answer": "[[step:Bull Researcher]] adds 15.1 KB a run, `[[Bear Researcher]]` less. Both write [[key:investment_debate_state]], not [[step:Nobody <b>]].",
           "items": [{"id": "step:Bull Researcher", "note": "+15.1 KB a run"}, {"id": "step:Bear Researcher", "note": "+12.2 KB a run"}],
           "change": {"kb": [257, 137], "usd_per_1000_turns": [131.89, 131.89]}, "basis": "measured", "followups": ["What would <caching> save?"], "session": "s"}
