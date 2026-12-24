@@ -1,0 +1,85 @@
+name: State Weight
+description: Replay the same LangGraph turns on the old and the new code, and comment on the pull request with what changed.
+author: Routask Research
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  folder:
+    description: The folder with the script that runs your graph.
+    default: stateweight-report
+  script:
+    description: That script's name.
+    default: measure.py
+  root:
+    description: Your project's folder.
+    default: "."
+  against:
+    description: The commit to compare with. Left empty, it's where the pull request branched off.
+    default: ""
+  comment:
+    description: Write a comment on the pull request ("true" or "false"). The result is always in the job's summary.
+    default: "true"
+  fail-on-change:
+    description: Fail the job when the turns don't come out identical, or can't be compared ("true" or "false").
+    default: "false"
+  python:
+    description: The Python that has your project installed.
+    default: python
+  github-token:
+    description: What the comment is written with. The step that runs your code isn't given it.
+    default: ${{ github.token }}
+
+outputs:
+  proved:
+    description: '"true" if every turn came out identical, "false" if not, "unknown" if they couldn''t be compared.'
+    value: ${{ steps.prove.outputs.proved }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install State Weight
+      shell: bash
+      env:
+        PYTHON: ${{ inputs.python }}
+      run: '"$PYTHON" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"'
+
+    # Runs the pull request's code, so it gets no token.
+    - name: Replay the turns on both versions
+      id: prove
+      shell: bash
+      env:
+        PYTHON: ${{ inputs.python }}
+        FOLDER: ${{ inputs.folder }}
+        SCRIPT: ${{ inputs.script }}
+        ROOT: ${{ inputs.root }}
+        AGAINST: ${{ inputs.against }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        COMMENT_FILE: ${{ runner.temp }}/stateweight-comment.md
+      run: |
+        if [ -z "$AGAINST" ]; then
+          if [ -z "$BASE" ]; then echo "::error::Not a pull request: say what to compare with in 'against'."; exit 1; fi
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$BASE"
+          AGAINST=$(git merge-base "$BASE" HEAD 2>/dev/null || echo "$BASE")
+        fi
+        code=0
+        "$PYTHON" -m stateweight prove --root "$ROOT" --folder "$FOLDER" --script "$SCRIPT" --against "$AGAINST" --markdown "$COMMENT_FILE" || code=$?
+        case $code in 0) proved=true ;; 1) proved=false ;; *) proved=unknown ;; esac
+        echo "proved=$proved" >> "$GITHUB_OUTPUT"
+
+    - name: Comment on the pull request
+      if: ${{ always() && steps.prove.outputs.proved != '' }}
+      shell: bash
+      env:
+        PYTHON: ${{ inputs.python }}
+        GITHUB_TOKEN: ${{ inputs.comment == 'true' && inputs.github-token || '' }}
+        COMMENT_FILE: ${{ runner.temp }}/stateweight-comment.md
+      run: '"$PYTHON" -I "$GITHUB_ACTION_PATH/src/stateweight/pr.py" "$COMMENT_FILE"'
+
+    - name: Fail if the turns changed
+      if: ${{ inputs.fail-on-change == 'true' && steps.prove.outputs.proved != 'true' }}
+      shell: bash
+      run: |
+        echo "::error::The turns didn't come out identical, or couldn't be compared. See the job's summary."
+        exit 1

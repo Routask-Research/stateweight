@@ -79,6 +79,36 @@ Saved  51.6 KB -> 1.7 KB a turn
 
 Your working copy isn't touched: merge the branch or drop it. Prefer to edit by hand, or with another agent? `stateweight prove` checks your changes against the last commit the same way.
 
+## Put the proof on every pull request
+
+> ### 10 of 10 turns identical, state 85% lighter
+> Same answers, same way through the graph, same 20 prompts to the model.
+
+```yaml
+# .github/workflows/stateweight.yml
+name: State Weight
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt       # what your graph needs, but not your project itself
+      - uses: Routask-Research/stateweight@main    # or the commit you've checked
+```
+
+Commit the script it runs first: `git add -f stateweight-report/measure.py`. Each push updates the same comment.
+
+- **It only informs.** A change in behaviour is often the point of a pull request, so the job passes. Set `fail-on-change: "true"` to make it fail.
+- **The step that runs your code isn't given the token** that writes the comment. Pull requests from forks can't comment, so their result is in the job's summary.
+- **Use a fake model in `measure.py`**, or give the job a key: the old code calls the model once, and the rest is replayed. Keep `on: pull_request`; `pull_request_target` would hand your secrets to anyone's fork.
+
 ## See what it costs, and which step to blame
 
 ![The Cost page: dollars per 1,000 turns, by step, by model and by conversation](docs/images/cost.png)

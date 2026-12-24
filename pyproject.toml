@@ -18,7 +18,7 @@ Repository = "https://github.com/Routask-Research/stateweight"
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.1"]
-test = ["pytest"]
+test = ["pytest", "pyyaml"]
 
 [project.scripts]
 stateweight = "stateweight.__main__:main"

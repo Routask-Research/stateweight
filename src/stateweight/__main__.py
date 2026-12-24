@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--model", help="the Claude model that edits")
         else:
             p.add_argument("--against", default="HEAD", metavar="REF", help="the version to compare with (default: the last commit)")
+            p.add_argument("--markdown", metavar="FILE", help="also write the verdict as a pull request comment")
         p.add_argument("--root", default=".", help="your project (default: here)")
         p.add_argument("--folder", default=FOLDER, help=f"where measure.py is (default: {FOLDER})")
         p.add_argument("--script", default="measure.py")
@@ -249,9 +250,18 @@ def _langsmith(a: argparse.Namespace) -> int:
 def _prove(a: argparse.Namespace) -> int:
     from .prove import describe, prove, weights
 
+    from .pr import comment
+
     root = Path(a.root)
-    found = prove(root, root / a.folder, a.against, a.script)
+    try:
+        found = prove(root, root / a.folder, a.against, a.script)
+    except ValueError as err:
+        if a.markdown:
+            Path(a.markdown).write_text(comment(None, None, None, folder=a.folder, trouble=str(err)), encoding="utf-8")
+        raise
     before, after = found.pop("before"), found.pop("after")
+    if a.markdown:
+        Path(a.markdown).write_text(comment(found, before, after, folder=a.folder), encoding="utf-8")
     print(describe(found))
     if after:
         print(weights(before, after))
