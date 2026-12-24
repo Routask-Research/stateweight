@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import wire
-from .fixes import human, names
+from .fixes import human, names, waste_change
 from .recorder import EVIDENCE
 
 TIMEOUT = 900
@@ -244,5 +244,5 @@ def prove(root: Path, folder: Path, against: str = "HEAD", script: str = "measur
 
 def weights(before: dict, after: dict) -> str:
     a, b = before["state"], after["state"]
-    return (f"State  {human(a['size'])} -> {human(b['size'])} a conversation\nWaste  {a['waste_share']:.0%} -> {b['waste_share']:.0%}\n"
+    return (f"State  {human(a['size'])} -> {human(b['size'])} a conversation\nWaste  {waste_change(a, b)}\n"
             f"Saved  {human(before['storage']['changed_per_turn'])} -> {human(after['storage']['changed_per_turn'])} a turn")

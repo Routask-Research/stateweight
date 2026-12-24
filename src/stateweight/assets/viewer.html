@@ -461,11 +461,12 @@ function drawPrompts() {
   }).join('');
   box.querySelectorAll('.tile[data-k]').forEach((t) => t.onclick = () => K[t.dataset.k] && pickKey(t.dataset.k));
 }
+const wasteOf = (s) => s.size ? Math.min(1, (s.waste + (s.repeated || 0)) / s.size) : 0;  // the same sum as waste_of in fixes.py
 function wastePanel() {
-  const s = D.state, extra = s.waste + (s.repeated || 0), share = s.size ? Math.min(1, extra / s.size) : 0, first = D.findings.filter((f) => f.severity !== 'low'), rest = D.findings.filter((f) => f.severity === 'low'), b = D.before, r = D.runs;
+  const s = D.state, share = wasteOf(s), first = D.findings.filter((f) => f.severity !== 'low'), rest = D.findings.filter((f) => f.severity === 'low'), b = D.before, r = D.runs;
   let h = `<div class="kind"><span>Waste</span></div><div class="big"><b style="color:var(${share >= .2 ? '--bad' : share >= .05 ? '--warn' : '--good'})">${pct(share)}</b><span>of this state is ${s.repeated && !s.waste ? 'repeated text' : 'wasted'}</span></div><div class="bar" style="margin-bottom:10px"><i style="width:${share * 100}%;background:var(--bad)"></i><i style="width:${100 - share * 100}%;background:var(--good)"></i></div><p>${s.waste || !s.repeated ? `${kb(s.waste)} of the ${kb(s.size)} each conversation holds is either read by nobody or a copy every conversation has.` : ''}${s.repeated ? ` About ${kb(s.repeated)}${s.waste ? '' : ` of the ${kb(s.size)} each conversation holds`} is a second copy of text the same key already has.` : ''}</p>`;
   h += proofCard();
-  if (b && (b.size !== s.size || b.waste_share !== s.waste_share)) { const good = s.size <= b.size; h += `<div class="note"><b>Since the last run</b>State ${kb(b.size)} → ${kb(s.size)}, <span style="color:var(${good ? '--good' : '--bad'})">${b.size ? pct(Math.abs(1 - s.size / b.size)) : ''} ${good ? 'lighter' : 'heavier'}</span>. Waste ${pct(b.waste_share)} → ${pct(s.waste_share)}.</div>`; }
+  if (b && (b.size !== s.size || wasteOf(b) !== share)) { const good = s.size <= b.size; h += `<div class="note"><b>Since the last run</b>State ${kb(b.size)} → ${kb(s.size)}, <span style="color:var(${good ? '--good' : '--bad'})">${b.size ? pct(Math.abs(1 - s.size / b.size)) : ''} ${good ? 'lighter' : 'heavier'}</span>. Waste ${pct(wasteOf(b))} → ${pct(share)}.</div>`; }
   if (first.length) h += '<h3>Fix these first</h3>' + first.map(findingCard).join('');
   if (rest.length) h += '<h3>Good to tidy up</h3>' + rest.map(findingCard).join('');
   if (!D.findings.length) h += '<div class="card"><b>Nothing to fix.</b> Every key is read, and nothing is saved twice.</div>';

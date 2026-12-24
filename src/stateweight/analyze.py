@@ -44,7 +44,7 @@ def analyze(rec: Recorder, root: str | os.PathLike | None = None) -> dict:
                  "failed": sum(any(e.failed for e in t.events) for t in turns),
                  "searched_code": bool(code), "files": code["files"] if code else 0},
         "state": {"size": round(average), "max": max(sum(w.size for w in t.final.values()) for t in turns),
-                  "waste": round(waste), "waste_share": round(waste / average, 4) if average else 0},
+                  "waste": round(waste)},
         "source": getattr(rec, "source", None) or {"kind": "run"},
         "unreached": [n for n in rec.graph.nodes if n != START and n not in {x["id"] for x in nodes}],
         "storage": _storage(turns, saver),
@@ -59,7 +59,9 @@ def analyze(rec: Recorder, root: str | os.PathLike | None = None) -> dict:
     }
     data["enough"] = assess(data, getattr(rec, "facts", None))
     data["findings"] = fixes.findings(data)
-    data["state"]["repeated"] = sum(f["saves"] for f in data["findings"] if f["kind"] == "repeat")
+    copied = {k["name"]: k["waste"] / max(k["size"], 1) for k in data["keys"]}  # already counted as waste: don't count it twice
+    data["state"]["repeated"] = round(sum(f["saves"] * (1 - copied[f["keys"][0]]) for f in data["findings"] if f["kind"] == "repeat"))
+    data["state"]["waste_share"] = round(fixes.waste_of(data["state"])[2], 4)
     data["hypotheticals"] = fixes.hypotheticals(data)
     return data
 

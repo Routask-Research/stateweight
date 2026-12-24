@@ -318,3 +318,54 @@ def test_a_step_that_works_through_a_list_is_not_told_to_merge_its_calls():
     for _ in range(4):
         app.invoke({})
     assert [f["nodes"] for f in app.profile()["findings"] if f["kind"] == "calls"] == [["two"]]
+
+
+ROUNDS = Path(__file__).parent.parent / "docs" / "case-studies" / "tradingagents" / "5-rounds.json"
+
+
+def test_repeated_text_is_waste_everywhere(tmp_path, capsys):
+    """The map said 47% while check, show and compare said 0%. This profile was saved with the old waste_share of 0."""
+    data = json.loads(ROUNDS.read_text(encoding="utf-8"))
+    assert data["state"]["waste_share"] == 0
+    (tmp_path / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    both = "0 B unread or copied, 120 KB repeated inside a key"
+    assert main(["check", str(tmp_path), "--waste", "10%"]) == 1
+    assert f"over budget: 47% of the state is wasted: {both} (budget 10%)" in capsys.readouterr().out
+    assert main(["check", str(tmp_path), "--waste", "50%"]) == 0
+    said = capsys.readouterr().out
+    assert "within budget" in said and both in said
+    assert main(["show", str(tmp_path)]) == 0 and f"47% wasted ({both})" in capsys.readouterr().out
+    lean = json.loads(json.dumps(data))
+    lean["state"].update(size=139925, repeated=0)
+    (tmp_path / "previous.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "profile.json").write_text(json.dumps(lean), encoding="utf-8")
+    assert main(["compare", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "47% -> 0%" in said and "unread or copied       0 B -> 0 B" in said and "repeated inside a key  120 KB -> 0 B" in said
+
+    from stateweight.prove import weights
+
+    assert "Waste  47% -> 0%" in weights(data, lean) and "repeated inside a key  120 KB -> 0 B" in weights(data, lean)
+
+
+def test_a_measurement_counts_repeated_text_once():
+    class Debate(TypedDict, total=False):
+        debate: dict
+        out: str
+
+    says = [" ".join(f"w{i}x{j}" for j in range(300)) for i in range(4)]
+
+    def talk(s):
+        d = s.get("debate") or {"all": "", "mine": ""}
+        said = says[len(d["all"]) // len(says[0])]
+        return {"debate": {"all": d["all"] + "\n" + said, "mine": d["mine"] + "\n" + said}}
+
+    app = weigh(chain(Debate, a=talk, b=talk, c=talk, end=lambda s: {"out": s["debate"]["all"][:1]}).compile())
+    app.invoke({})
+    state = app.profile()["state"]
+    assert state["waste"] == 0 and state["waste_share"] == pytest.approx(state["repeated"] / state["size"], abs=.001) and state["waste_share"] > .4
+    with pytest.raises(AssertionError, match="repeated inside a key"):
+        app.assert_under(waste=.1)
+    app.invoke({})  # a second conversation holds the same debate: all of it is a copy now, so its repeats aren't extra
+    state = app.profile()["state"]
+    assert state["waste"] > 0 and state["repeated"] == 0 and state["waste_share"] <= 1

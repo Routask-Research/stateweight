@@ -150,7 +150,7 @@ stateweight compare     this measurement against the last one
 stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
 ```
 
-In a test: `app.assert_under(state="10KB", waste=0.1)`.
+In a test: `app.assert_under(state="10KB", waste=0.1)`. Waste is what nobody reads, what every conversation copies, and text a key holds more than once.
 
 Run several conversations of a few turns: copies show up between conversations, and growth shows up over turns. Try the demo with `python examples/bookshop.py`.
 

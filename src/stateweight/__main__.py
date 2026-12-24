@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .check import problems
-from .fixes import human
+from .fixes import human, waste_change, waste_of, waste_parts
 from .report import build, record, summary
 from .scan import scan
 
@@ -105,6 +105,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("give at least one budget: --state, --waste or --key")
             over = problems(data, state=a.state, waste=a.waste, keys=dict(k.rsplit("=", 1) for k in a.key))
             print("\n".join(f"over budget: {o}" for o in over) or "within budget")
+            if a.waste and not over:
+                print(f"  {waste_of(data['state'])[2]:.0%} of the state is wasted: {waste_parts(data['state'])}")
             return 1 if over else 0
     except FileNotFoundError as err:
         print(f"stateweight: can't find {err.filename}. Measure a graph first: app.report() writes {FOLDER}/.", file=sys.stderr)
@@ -221,7 +223,7 @@ def _fix(a: argparse.Namespace) -> int:
 def _compare(folder: Path, now: dict) -> int:
     before = json.loads((folder / "previous.json").read_text(encoding="utf-8"))
     a, b = before["state"], now["state"]
-    print(f"State   {human(a['size'])} -> {human(b['size'])}\nWaste   {a['waste_share']:.0%} -> {b['waste_share']:.0%}")
+    print(f"State   {human(a['size'])} -> {human(b['size'])}\nWaste   {waste_change(a, b)}")
     print(f"Stored  {human(before['storage']['changed_per_turn'])} -> {human(now['storage']['changed_per_turn'])} a turn, if only changed keys are saved")
     if before.get("prompts") and now.get("prompts"):
         print(f"Prompts {before['prompts']['per_turn']:,} -> {now['prompts']['per_turn']:,} tokens a turn")
