@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stateweight"
+version = "0.3.0"
+description = "See what makes your LangGraph state heavy, and where it's wasted."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md", "src/stateweight/assets/fonts/*-LICENSE.txt"]
+keywords = ["langgraph", "langchain", "agents", "checkpoint", "state", "profiler"]
+dependencies = ["langgraph>=0.6"]
+
+[project.urls]
+Repository = "https://github.com/Routask-Research/stateweight"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+stateweight = "stateweight.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stateweight"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["survey/private", "stateweight-report"]

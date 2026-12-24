@@ -1,0 +1,4 @@
+interface:
+  display_name: "stateweight"
+  short_description: "See what makes your LangGraph state heavy"
+  default_prompt: "Use $stateweight to weigh this LangGraph app's state, open the map, and tell me what to fix first."

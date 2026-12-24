@@ -1,0 +1,8 @@
+{
+  "name": "stateweight",
+  "version": "0.3.0",
+  "description": "See what makes your LangGraph state heavy: a visual map of every state key, where it's wasted, and how to fix it.",
+  "author": { "name": "stateweight contributors" },
+  "license": "MIT",
+  "skills": "./skills/"
+}

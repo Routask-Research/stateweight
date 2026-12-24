@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State Weight</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjIgLTEgNjQgNjQiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iU3RhdGUgV2VpZ2h0Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxZDgyZmIiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNMzIgOFY1NU0yMSA1N0g0M00xMyAxNS41MDBMNTEgMjQiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxZDgyZmIiIHN0cm9rZS13aWR0aD0iMi44MDAiIGQ9Ik0xMyAxNS41MDBMNiAzNE0xMyAxNS41MDBMMjAgMzRNNTEgMjRMNDEgNTBNNTEgMjRMNjEgNTAiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiM2OGFjMWQiIHN0cm9rZS13aWR0aD0iMi44MDAiIGQ9Ik02IDM0SDIwTDEzIDQzWk01MSAzOEw0MSA1MUg2MVpNNTEgMzhWNTEiLz4KPGcgZmlsbD0iIzFkODJmYiI+PGNpcmNsZSBjeD0iMzIiIGN5PSI4IiByPSI1Ii8+PGNpcmNsZSBjeD0iMTMiIGN5PSIxNS41MDAiIHI9IjQiLz48Y2lyY2xlIGN4PSI1MSIgY3k9IjI0IiByPSI0Ii8+PGNpcmNsZSBjeD0iNTEiIGN5PSI1MSIgcj0iNCIvPjwvZz48ZyBmaWxsPSIjNjhhYzFkIj48Y2lyY2xlIGN4PSI2IiBjeT0iMzQiIHI9IjQiLz48Y2lyY2xlIGN4PSIyMCIgY3k9IjM0IiByPSI0Ii8+PGNpcmNsZSBjeD0iMTMiIGN5PSI0MyIgcj0iNCIvPjxjaXJjbGUgY3g9IjUxIiBjeT0iMzgiIHI9IjQuNTAwIi8+PGNpcmNsZSBjeD0iNDEiIGN5PSI1MSIgcj0iNSIvPjxjaXJjbGUgY3g9IjYxIiBjeT0iNTEiIHI9IjUiLz48L2c+PC9zdmc+">
+<!-- The look follows Floorplan by Hayden Smith (MIT): https://github.com/haydenschmitty/floorplan -->
+<style>/*FONTS*/</style>
+<style>
+:root {
+  --sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --bg: #0f0f0f; --bg-rgb: 15,15,15; --grid: #1f1f1f; --ink: 255,255,255;
+  --surface: #191919; --surface-2: #1e1e1e; --raise: #232323; --raise-2: #2b2b2b; --elev: rgba(26,26,26,.88);
+  --text: #ececec; --text-2: #b4b4b4; --text-3: #8b8b8b; --text-4: #6a6a6a; --hair: rgba(255,255,255,.07);
+  --on: #ececec; --on-text: #0f0f0f; --pipe: #4c4c4c;
+  --good: #6fd7a8; --bad: #f28b8b; --warn: #f0c36b; --info: #7aa7ff; --idle: #a99cf0; --dear: #ec94d2;
+  --card-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 12px 32px -20px rgba(0,0,0,.95);
+  --float: 0 0 0 1px rgba(255,255,255,.05), 0 24px 64px -24px rgba(0,0,0,.9);
+  --ease: cubic-bezier(.16,1,.3,1); --panel: 372px; --dock: 296px; color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f3f3f1; --bg-rgb: 243,243,241; --grid: #d2d2ce; --ink: 0,0,0;
+  --surface: #fff; --surface-2: #fbfbfa; --raise: #ebebe8; --raise-2: #e0e0dc; --elev: rgba(255,255,255,.93);
+  --text: #161616; --text-2: #3f3f3f; --text-3: #595959; --text-4: #6d6d6d; --hair: rgba(0,0,0,.09);
+  --on: #161616; --on-text: #fff; --pipe: #b9b9b4;
+  --good: #1a8a5b; --bad: #c94a4a; --warn: #946000; --info: #1f5fd6; --idle: #6a45d6; --dear: #a8327f;
+  --card-shadow: 0 0 0 1px rgba(0,0,0,.1), 0 12px 28px -18px rgba(0,0,0,.3); --float: 0 0 0 1px rgba(0,0,0,.1), 0 20px 48px -22px rgba(0,0,0,.4); color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 13.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid rgba(var(--ink),.7); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+[hidden] { display: none !important; }
+.float { background: var(--elev); backdrop-filter: blur(20px) saturate(1.2); box-shadow: var(--float); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+header { position: fixed; inset: 0 0 auto; height: 64px; padding: 0 16px; z-index: 10; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; background: linear-gradient(rgba(var(--bg-rgb),.96) 35%, rgba(var(--bg-rgb),0)); }
+.hl, .hr { display: flex; align-items: center; gap: 6px; min-width: 0; } .hr { justify-content: flex-end; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; }
+.crumb { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 500; font-size: 13px; transition: background .2s, color .2s; }
+.btn:hover, .btn.on { background: rgba(var(--ink),.08); color: var(--text); }
+.btn.icon { width: 36px; padding: 0; justify-content: center; }
+.btn.soft { background: rgba(var(--ink),.06); color: var(--text); height: 32px; padding: 0 12px; font-size: 12.5px; } .btn.soft:hover { background: rgba(var(--ink),.11); }
+.btn.primary { background: var(--on); color: var(--on-text); height: 32px; padding: 0 12px; font-size: 12.5px; }
+.badge { min-width: 17px; height: 17px; border-radius: 99px; padding: 0 5px; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; background: var(--bad); color: var(--on-text); }
+.seg { display: flex; padding: 3px; border-radius: 99px; background: var(--raise); }
+.seg button { border: 0; background: none; height: 32px; padding: 0 16px; border-radius: 99px; color: var(--text-3); font-weight: 500; font-size: 13px; }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+
+#stage { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; background: radial-gradient(var(--grid) 1px, transparent 1px) 0 0/24px 24px var(--bg); }
+#stage.panning { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#world.anim { transition: transform .5s var(--ease); }
+#edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#edges path { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .4s var(--ease), stroke .3s, opacity .3s; }
+.pipe { stroke: var(--pipe); } .core { stroke: var(--bad); }
+.dots { stroke: rgba(var(--bg-rgb),.75); stroke-width: 2; stroke-dasharray: 1 11; animation: run 1s linear infinite; }
+@keyframes run { to { stroke-dashoffset: -24; } }
+.tip { fill: var(--pipe); transition: fill .3s; }
+.good .pipe { stroke: var(--good); } .good .tip { fill: var(--good); } .bad .pipe { stroke: var(--bad); } .bad .tip { fill: var(--bad); }
+#edges .off { opacity: .16; }
+.elabel rect { fill: var(--bg); stroke: var(--hair); } .elabel text { fill: var(--text-3); font: 500 11px var(--sans); text-anchor: middle; dominant-baseline: central; }
+.bad .elabel text { fill: var(--bad); } .good .elabel text { fill: var(--good); }
+
+.node { position: absolute; width: 262px; height: 142px; border: 0; text-align: left; border-radius: 20px; background: var(--surface); padding: 15px 17px; box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 8px; animation: in .5s var(--ease) both; transition: background .2s, box-shadow .25s, opacity .3s; }
+@keyframes in { from { opacity: 0; transform: translateY(8px); } }
+.node:hover { background: var(--surface-2); }
+.node.sel { box-shadow: 0 0 0 1.5px rgba(var(--ink),.55), 0 0 0 6px rgba(var(--ink),.05); }
+.node.off > * { opacity: .28; } .node.off { box-shadow: 0 0 0 1px var(--hair); }
+.node.t-bad { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bad) 70%, transparent), 0 0 34px -12px var(--bad); }
+.node.t-good { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--good) 75%, transparent), 0 0 34px -12px var(--good); }
+.node.t-info { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--info) 75%, transparent); }
+.node.t-warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 75%, transparent), 0 0 34px -12px var(--warn); }
+.node.now { box-shadow: 0 0 0 2px var(--on), 0 0 0 8px rgba(var(--ink),.08); }
+.node.end { width: 96px; height: 38px; border-radius: 99px; padding: 0; align-items: center; justify-content: center; background: var(--raise); color: var(--text-2); font-weight: 500; font-size: 13px; }
+.head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.title { font-weight: 600; font-size: 15px; line-height: 1.25; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { color: var(--text-3); font: 11.5px/1.35 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desc { color: var(--text-2); font-size: 12.5px; line-height: 17px; height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { display: flex; height: 7px; border-radius: 9px; overflow: hidden; background: rgba(var(--ink),.07); gap: 1.5px; flex: none; }
+.bar i { height: 100%; min-width: 0; transition: width .5s var(--ease); }
+.foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.pill { font-size: 11.5px; line-height: 1; padding: 5px 9px; border-radius: 99px; color: var(--text-3); background: rgba(var(--ink),.05); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.c { color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); font-weight: 600; }
+.tags { position: absolute; right: 14px; top: -13px; display: flex; gap: 5px; }
+.tags .pill { background: color-mix(in srgb, var(--c) 20%, var(--surface)); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+
+#dock { position: fixed; left: 16px; top: 72px; bottom: 70px; width: var(--dock); display: flex; flex-direction: column; z-index: 4; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+#dock h1 { margin: 0 8px 2px; font-size: 23px; line-height: 1.25; letter-spacing: -.025em; font-weight: 600; }
+#dock .lead { margin: 0 8px 14px; color: var(--text-2); }
+#keys { border-radius: 22px; padding: 8px; overflow: auto; }
+#keys .hd { display: flex; justify-content: space-between; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
+.key { width: 100%; border: 0; background: none; border-radius: 13px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; text-align: left; transition: background .15s, opacity .3s; }
+.key:hover { background: rgba(var(--ink),.06); } .key.on { background: rgba(var(--ink),.1); } .key.off { opacity: .4; }
+.key b { font: 500 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .key span { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.key .bar { grid-column: 1/-1; height: 5px; } .key em { font-style: normal; font-weight: 600; font-size: 11px; color: var(--c); margin-right: 6px; }
+
+#panel { position: fixed; top: 68px; right: 16px; bottom: 16px; width: var(--panel); border-radius: 24px; overflow: auto; z-index: 5; padding: 20px; transition: transform .4s var(--ease), opacity .3s; }
+body.nopanel #panel { transform: translateX(24px); opacity: 0; pointer-events: none; visibility: hidden; }
+#panel h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; overflow-wrap: anywhere; }
+#panel h3 { margin: 22px 0 9px; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+#panel p { margin: 0 0 10px; color: var(--text-2); }
+.kind { display: flex; justify-content: space-between; align-items: center; color: var(--text-3); font-size: 12.5px; margin-bottom: 8px; min-height: 30px; }
+.big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; } .big b { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -.04em; } .big span { color: var(--text-2); }
+.card { background: rgba(var(--ink),.045); border-radius: 17px; padding: 13px 14px; margin-bottom: 8px; }
+.card.on { box-shadow: 0 0 0 1.5px rgba(var(--ink),.4); }
+.card .t { display: flex; gap: 9px; font-weight: 600; line-height: 1.4; } .card .t::before { content: ""; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--c); flex: none; }
+.card .d { color: var(--text-2); font-size: 13px; margin: 5px 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+details { margin-top: 10px; } summary { cursor: pointer; color: var(--text-3); font-size: 12.5px; } summary:hover { color: var(--text); }
+details ol { margin: 9px 0; padding-left: 19px; color: var(--text-2); font-size: 13px; } details li { margin: 4px 0; }
+pre { margin: 9px 0; padding: 11px 12px; border-radius: 12px; overflow: auto; background: rgba(0,0,0,.28); font: 11.5px/1.6 var(--mono); color: var(--text-2); } :root[data-theme="light"] pre { background: rgba(0,0,0,.05); }
+pre .add { color: var(--good); } pre .del { color: var(--bad); }
+.careful { font-size: 12.5px; color: var(--warn); } .note { font-size: 13px; padding: 9px 11px; margin: 0 0 10px; border-radius: 12px; background: color-mix(in srgb, var(--info) 10%, transparent); }
+.note b { display: block; font-size: 11.5px; color: var(--info); font-weight: 600; }
+.list { display: grid; gap: 2px; } .list .key { padding: 7px 8px; }
+.legend { display: grid; gap: 7px; font-size: 12.5px; color: var(--text-2); } .legend div { display: flex; gap: 9px; align-items: center; } .legend i { width: 20px; height: 5px; border-radius: 9px; background: var(--c); flex: none; }
+.spark { width: 100%; height: 54px; } .spark path { fill: none; stroke: var(--warn); stroke-width: 2; }
+
+#zoom { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 99px; z-index: 5; }
+#zoom .btn { height: 32px; width: 32px; }
+#mid { position: fixed; z-index: 6; left: calc(var(--dock) + 32px); right: calc(var(--panel) + 32px); bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+body.nopanel #mid { right: 16px; } #mid > * { pointer-events: auto; width: min(660px, 100%); }
+#ask { display: flex; align-items: center; gap: 8px; border-radius: 28px; padding: 8px 8px 8px 20px; } #ask input { flex: 1; min-width: 60px; height: 38px; border: 0; background: none; outline: none; font-size: 15px; } #ask input::placeholder { color: var(--text-3); }
+#ask:focus-within { box-shadow: 0 0 0 1.5px rgba(var(--ink),.3); }
+#send { width: 38px; height: 38px; border-radius: 99px; border: 0; background: var(--on); color: var(--on-text); display: grid; place-items: center; flex: none; } #send:disabled { opacity: .3; }
+#answer { border-radius: 22px; padding: 14px 18px; max-height: 36vh; overflow: auto; } #answer .q { color: var(--text-3); font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; } #answer .a { white-space: pre-wrap; margin-top: 6px; }
+#play { border-radius: 22px; padding: 13px 14px 13px 20px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+#play .w { color: var(--text-3); font-size: 12px; } #play .s { min-height: 42px; color: var(--text-2); } #play .s b { color: var(--text); }
+#play select { background: var(--raise); border: 0; border-radius: 9px; padding: 3px 6px; font-size: 12px; max-width: 200px; }
+.steps { grid-column: 1/-1; display: flex; gap: 4px; } .steps button { flex: 1; height: 12px; padding: 4px 0; border: 0; background: none; } .steps i { display: block; height: 4px; border-radius: 9px; background: rgba(var(--ink),.13); } .steps .on i { background: var(--on); }
+
+.dear { position: absolute; left: 14px; top: -14px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 1; font-weight: 600; padding: 6px 10px 6px 7px; border-radius: 99px; color: var(--dear); background: color-mix(in srgb, var(--dear) 20%, var(--surface)); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.dear svg.i { width: 14px; height: 14px; stroke-width: 2; }
+.node.is-dear { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dear) 70%, transparent), 0 0 34px -10px var(--dear); }
+#cost { position: fixed; left: calc(var(--dock) + 32px); right: calc(var(--panel) + 32px); top: 76px; bottom: 96px; z-index: 3; overflow: auto; display: grid; align-content: start; gap: 12px; } body.nopanel #cost { right: 16px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; } .stat { background: var(--surface); border-radius: 20px; padding: 15px 18px; box-shadow: var(--card-shadow); } .stat span { color: var(--text-3); font-size: 12.5px; display: block; } .stat b { display: block; font-size: 29px; line-height: 1.25; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .num { width: 66px; height: 23px; } .num { width: 78px; height: 26px; border: 0; border-radius: 8px; background: rgba(var(--ink),.08); padding: 0 8px; outline: none; font-variant-numeric: tabular-nums; } .num:focus { box-shadow: 0 0 0 1.5px rgba(var(--ink),.3); }
+.box { background: var(--surface); border-radius: 20px; padding: 16px 18px; box-shadow: var(--card-shadow); } .box h3 { margin: 0 0 3px; font-size: 14.5px; font-weight: 600; } .box > p { margin: 0 0 12px; color: var(--text-3); font-size: 12.5px; }
+.rows { display: grid; gap: 2px; } .rrow { border: 0; background: none; text-align: left; border-radius: 12px; padding: 8px 10px; margin: 0 -10px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) 92px; gap: 4px 14px; align-items: center; } button.rrow:hover { background: rgba(var(--ink),.05); }
+.rrow .n { min-width: 0; } .rrow .n b { display: flex; gap: 7px; align-items: center; font-weight: 500; } .rrow .n b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rrow small { color: var(--text-3); font-size: 11.5px; display: block; } .rrow .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; } .rrow .v small { font-weight: 400; } .rrow svg.i { width: 14px; height: 14px; color: var(--dear); }
+.whole { display: flex; gap: 2px; height: 30px; } .whole i { display: block; min-width: 3px; background: var(--c); } .whole i:first-child { border-radius: 9px 0 0 9px; } .whole i:last-child { border-radius: 0 9px 9px 0; }
+.lg { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 12.5px; color: var(--text-2); } .lg div { display: flex; gap: 7px; align-items: center; } .lg i { width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.cols { display: flex; align-items: flex-end; gap: 3px; height: 74px; } .cols i { flex: 1 1 0; max-width: 26px; min-width: 3px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--dear) 55%, transparent); } .cols i:first-child { background: var(--dear); } .cols i:hover { background: var(--text-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.check .t { justify-content: space-between; } .check .t::before { margin-right: 0; } .check .t > span:first-of-type { flex: 1; } .fine { display: flex; gap: 9px; align-items: flex-start; padding: 5px 2px; color: var(--text-2); font-size: 13px; } .fine svg.i { color: var(--good); width: 15px; height: 15px; margin-top: 2px; }
+
+#cx { border: 0; padding: 0; color: var(--text); background: var(--surface); border-radius: 26px; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 40px); box-shadow: var(--float); overflow: hidden; } #cx[open] { display: flex; flex-direction: column; } #cx::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
+.cx-top { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0 24px; } .cx-steps { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--text-4); } .cx-steps li { display: flex; gap: 7px; align-items: center; } .cx-steps i { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 600; background: rgba(var(--ink),.08); } .cx-steps .on { color: var(--text); } .cx-steps .on i { background: var(--on); color: var(--on-text); } .cx-steps .past i { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
+.cx-body { padding: 14px 24px 8px; overflow: auto; } .cx-body h2 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.02em; font-weight: 600; } .cx-body p { margin: 0 0 12px; color: var(--text-2); } .cx-body label { display: block; font-size: 12.5px; color: var(--text-3); margin: 14px 0 6px; }
+.cx-body .in { width: 100%; height: 42px; border: 0; border-radius: 13px; background: rgba(var(--ink),.07); padding: 0 14px; outline: none; } .cx-body select.in { appearance: none; background: rgba(var(--ink),.07) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 10px center/18px; } .cx-body select.in option { color: #111; background: #fff; } .cx-body .in:focus { box-shadow: 0 0 0 1.5px rgba(var(--ink),.35); } .cx-body .key-in { font-family: var(--mono); -webkit-text-security: disc; }
+.cx-body details { margin: 12px 0 0; background: rgba(var(--ink),.045); border-radius: 15px; padding: 11px 14px; } .cx-body details summary { color: var(--text); font-weight: 500; font-size: 13px; } .cx-body details p { font-size: 12.5px; margin: 6px 0; } .cx-body a { color: var(--info); }
+.cx-safe { display: flex; gap: 10px; font-size: 12.5px; color: var(--text-2); background: color-mix(in srgb, var(--good) 9%, transparent); border-radius: 14px; padding: 11px 13px; margin: 14px 0 6px; } .cx-safe svg.i { color: var(--good); margin-top: 1px; } .cx-warn { background: color-mix(in srgb, var(--warn) 11%, transparent); } .cx-warn svg.i { color: var(--warn); }
+.cx-err { color: var(--bad); font-size: 13px; min-height: 20px; margin: 10px 0 0; } .cx-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 20px 18px 24px; } .cx-foot .btn { height: 38px; padding: 0 18px; font-size: 13.5px; } .cx-foot .btn:disabled { opacity: .4; cursor: default; }
+.cx-list { display: grid; gap: 2px; max-height: 238px; overflow: auto; margin: 8px -8px 0; } .cx-list button { border: 0; background: none; border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; } .cx-list button:hover { background: rgba(var(--ink),.05); } .cx-list button[aria-checked="true"] { background: rgba(var(--ink),.1); box-shadow: inset 0 0 0 1.5px rgba(var(--ink),.3); } .cx-list b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cx-list span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.cx-pick { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(var(--ink),.07); } .cx-pick button { border: 0; background: none; height: 32px; padding: 0 14px; border-radius: 9px; color: var(--text-3); font-size: 13px; font-weight: 500; } .cx-pick button[aria-checked="true"] { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.cx-bar { height: 8px; border-radius: 9px; background: rgba(var(--ink),.08); overflow: hidden; margin: 18px 0 10px; } .cx-bar i { display: block; height: 100%; border-radius: 9px; background: var(--good); transition: width .5s var(--ease); }
+body.start { background: radial-gradient(var(--grid) 1px, transparent 1px) 0 0/24px 24px var(--bg); }
+#sizes { position: fixed; left: calc(var(--dock) + 32px); right: calc(var(--panel) + 32px); top: 76px; bottom: 96px; z-index: 3; } body.nopanel #sizes { right: 16px; }
+.tile { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; border: 0; text-align: left; border-radius: 16px; padding: 12px 14px; overflow: hidden; background: color-mix(in srgb, var(--c) 17%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); transition: background .2s; }
+.tile:hover, .tile.on { background: color-mix(in srgb, var(--c) 28%, var(--surface)); } .tile b { display: block; font: 600 14px var(--mono); overflow: hidden; text-overflow: ellipsis; } .tile span { display: block; color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#prompts { position: fixed; left: calc(var(--dock) + 32px); right: calc(var(--panel) + 32px); top: 76px; bottom: 96px; z-index: 3; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; } body.nopanel #prompts { right: 16px; }
+.site { background: var(--surface); border-radius: 20px; padding: 16px 18px 18px; box-shadow: var(--card-shadow); }
+.site .head { justify-content: space-between; margin-bottom: 12px; } .site .head > span:last-child { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.parts { display: flex; gap: 4px; height: 84px; } .parts .tile { position: relative; flex: 1 1 0; min-width: 5px; border-radius: 12px; padding: 11px 12px; } .parts .tile.s { padding: 0; } .parts .tile.s * { display: none; } .parts .tile.fixed { cursor: default; }
+.small { margin: 11px 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.price { display: flex; align-items: center; gap: 8px; } .price input { width: 74px; height: 32px; border: 0; border-radius: 10px; background: rgba(var(--ink),.08); padding: 0 10px; outline: none; font-variant-numeric: tabular-nums; } .price input:focus { box-shadow: 0 0 0 1.5px rgba(var(--ink),.3); }
+.proved { border-radius: 17px; padding: 13px 14px; margin-bottom: 10px; background: color-mix(in srgb, var(--c) 11%, transparent); font-size: 13px; color: var(--text-2); } .proved b { display: flex; gap: 8px; align-items: center; color: var(--c); font-size: 14px; margin-bottom: 4px; } .proved code { overflow-wrap: anywhere; }
+.tile.s { padding: 4px 6px; } .tile.s b { font-size: 11px; } .tile.s span { display: none; }
+#toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 10px 18px; border-radius: 99px; z-index: 20; background: var(--on); color: var(--on-text); font-weight: 500; }
+@media (max-width: 1080px) { :root { --panel: 320px; --dock: 236px; } .hr .btn:not(.icon) span.l { display: none; } }
+@media (max-width: 820px) { #dock { display: none; } #mid, #sizes, #prompts { left: 16px; right: 16px; } #panel { top: auto; height: 46vh; left: 16px; width: auto; bottom: 90px; } .crumb { display: none; } #zoom { display: none; } #cost { left: 16px; right: 16px; } body:not(.nopanel) :is(#cost, #prompts) { bottom: calc(46vh + 100px); } header { grid-template-columns: auto 1fr auto; } .seg button { padding: 0 9px; } #b-link .l, #b-play { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="world"><svg id="edges" width="1" height="1"></svg><div id="nodes"></div></div></div>
+<div id="sizes" hidden></div>
+<div id="prompts" hidden></div>
+<div id="cost" hidden></div>
+<header>
+  <div class="hl"><span class="brand"><svg width="30" height="26" viewBox="2 3 64 56" aria-hidden="true"><path fill="none" stroke="#1d82fb" stroke-width="4" stroke-linecap="round" d="M32 8V55M21 57H43M13 15.500L51 24"/><path fill="none" stroke="#1d82fb" stroke-width="2.800" d="M13 15.500L6 34M13 15.500L20 34M51 24L41 50M51 24L61 50"/><path fill="none" stroke="#68ac1d" stroke-width="2.800" d="M6 34H20L13 43ZM51 38L41 51H61ZM51 38V51"/><g fill="#1d82fb"><circle cx="32" cy="8" r="5"/><circle cx="13" cy="15.500" r="4"/><circle cx="51" cy="24" r="4"/><circle cx="51" cy="51" r="4"/></g><g fill="#68ac1d"><circle cx="6" cy="34" r="4"/><circle cx="20" cy="34" r="4"/><circle cx="13" cy="43" r="4"/><circle cx="51" cy="38" r="4.500"/><circle cx="41" cy="51" r="5"/><circle cx="61" cy="51" r="5"/></g></svg>State Weight</span><span class="crumb" id="crumb"></span><button class="btn soft" id="b-link" hidden title="Read traces from LangSmith"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.300 1.300M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.300"/></svg><span class="l">Connect LangSmith</span></button></div>
+  <div class="seg" role="tablist"><button id="v-map" class="on">Map</button><button id="v-sizes">Sizes</button><button id="v-prompts">Prompts</button><button id="v-cost">Cost</button></div>
+  <div class="hr">
+    <button class="btn" id="b-play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><span class="l">Replay a turn</span></button>
+    <button class="btn" id="b-check"><svg class="i" viewBox="0 0 24 24"><path d="M9 11l2.500 2.500L16 9M12 3l7.500 3v5.500c0 4.500-3 7.800-7.500 9.500-4.500-1.700-7.500-5-7.500-9.500V6z"/></svg><span class="l">Data check</span><span class="dot" id="n-check"></span></button>
+    <button class="btn on" id="b-waste"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><span class="l">Waste</span><span class="badge" id="n-waste"></span></button>
+    <button class="btn icon" id="b-theme" aria-label="Switch between dark and light"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16" fill="currentColor"/></svg></button>
+  </div>
+</header>
+<aside id="dock"><h1 id="name"></h1><p class="lead" id="lead"></p><div id="keys" class="float"></div></aside>
+<aside id="panel" class="float" aria-live="polite"></aside>
+<div id="zoom" class="float"><button class="btn icon" id="z-out" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="btn icon" id="z-in" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button class="btn icon" id="z-fit" aria-label="Fit the map"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+<div id="mid"><div id="answer" class="float" hidden></div><div id="play" class="float" hidden></div>
+  <form id="ask" class="float"><input id="q" aria-label="Ask about this state" autocomplete="off"><span class="pill" id="engine"></span><button id="send" aria-label="Ask" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form></div>
+<div id="toast" role="status" hidden></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+'use strict';
+const D = JSON.parse(document.getElementById('data').textContent), SERVER = window.STATEWEIGHT_SERVER || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+const kb = (n) => { if (n < 1000) return Math.round(n) + ' B'; for (const u of ['KB', 'MB', 'GB']) { n /= 1024; if (n < 1000 || u === 'GB') return (n < 100 ? n.toFixed(1) : Math.round(n)) + ' ' + u; } };
+const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), pct = (x) => x > 0 && x < .005 ? '<1%' : x > .995 && x < 1 ? '>99%' : Math.round(x * 100) + '%';
+const P = D.prompts, tk = (n) => (P?.counted ? '' : '≈ ') + (n >= 10000 ? (n / 1000).toFixed(0) + 'k' : Math.round(n).toLocaleString('en-US')) + ' tokens';
+const C = D.cost;
+let prices = {}, monthly = 1000;  // model -> { in, out }, as typed
+try { prices = JSON.parse(localStorage.getItem('stateweight-prices')) || {}; monthly = +localStorage.getItem('stateweight-monthly') || 1000; } catch {}
+const rate = (x) => { const n = parseFloat(x); return n > 0 ? n : 0; };
+const byModel = (r) => Object.entries(r.unpriced.by || { unknown: r.unpriced }), toPrice = C ? byModel(C).filter(([, u]) => u.in + u.out).map(([m]) => m) : [];
+const typedFor = (r, way) => byModel(r).reduce((a, [m, u]) => a + u[way] * rate(prices[m]?.[way]), 0) / 1e6;
+const money = (r) => r.cost + typedFor(r, 'in') + typedFor(r, 'out');       // LangSmith's price, or the one typed here
+const known = () => !!C && (!C.unpriced.calls || toPrice.every((m) => rate(prices[m]?.in) > 0)), measured = () => !!C && !C.unpriced.calls;
+const weigh = (r) => known() ? money(r) : r.in + r.out, shareOf = (r) => weigh(r) / (weigh(C) || 1);
+const usd = (x) => x >= 100 ? '$' + Math.round(x).toLocaleString('en-US') : x >= 1 ? '$' + x.toFixed(2) : x > 0 ? '$' + (x >= .1 ? x.toFixed(2) : x.toPrecision(2)).replace(/e.*$/, '') : '$0';
+const count = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString('en-US');
+const mixed = () => !!C && !known() && C.models.length > 1;  // tokens of different models can't be compared: their prices differ up to 20 times
+const dearest = () => C && C.nodes.length > 1 && !mixed() ? C.nodes.reduce((a, b) => weigh(b) > weigh(a) ? b : a) : null;
+const COIN = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.800 9.300c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.800.8-2.800 2.100 0 3 5.700 1.300 5.700 4.200 0 1.300-1.200 2.200-2.900 2.200-1.500 0-2.600-.6-3-1.700M12 6v1.800M12 16.300V18"/></svg>';
+const START = '__start__', END = '__end__';
+const K = Object.fromEntries(D.keys.map((k) => [k.name, k])), N = Object.fromEntries(D.nodes.map((n) => [n.id, n]));
+const last = D.trace[D.trace.length - 1];
+const finals = Object.fromEntries(D.keys.map((k) => [k.name, k.size]));
+
+/* what a key's colour means, everywhere */
+const STATUS = {
+  dead: ['--bad', 'nobody reads it'], shared: ['--warn', 'same in every conversation'], idle: ['--idle', 'not read in these runs'],
+  unknown: ['--idle', 'readers unknown'], output: ['--info', 'returned to the caller'], read: ['--good', 'read'] };
+const look = (k) => k.status === 'dead' ? 'dead' : k.shared ? 'shared' : k.status;
+const color = (k) => `--c:var(${STATUS[look(k)][0]})`;
+
+/* ---------- layout: layered, folded into as many rows as fit the window best ---------- */
+const W = 262, H = 142, GAPX = 92, GAPY = 78, LANE = 34;
+const ids = [START, ...D.nodes.map((n) => n.id), END];
+const out = Object.fromEntries(ids.map((i) => [i, []]));
+D.edges.forEach((e) => out[e.from]?.push(e.to));
+function layout() {
+  const rank = {}, back = new Set(), state = {}, order = [];
+  (function visit(root) {                       // iterative depth-first search: finds loops, gives a topological order
+    const stack = [[root, 0]]; state[root] = 1;
+    while (stack.length) {
+      const top = stack[stack.length - 1], next = out[top[0]][top[1]++];
+      if (next === undefined) { state[top[0]] = 2; order.unshift(top[0]); stack.pop(); }
+      else if (state[next] === 1) back.add(top[0] + '>' + next);
+      else if (!state[next]) { state[next] = 1; stack.push([next, 0]); }
+    }
+  })(START);
+  ids.forEach((i) => { if (!state[i]) order.push(i); });
+  order.forEach((i) => { rank[i] ??= 0; out[i].forEach((t) => { if (!back.has(i + '>' + t)) rank[t] = Math.max(rank[t] ?? 0, rank[i] + 1); }); });
+  rank[END] = Math.max(...ids.map((i) => i === END ? 1 : rank[i] + 1));
+  const rows = Array.from({ length: rank[END] + 1 }, () => []), chains = [];
+  order.forEach((i) => rows[rank[i]].push({ id: i, up: [] }));
+  const cell = Object.fromEntries(rows.flat().map((c) => [c.id, c]));
+  D.edges.forEach((e) => {                      // an edge that skips a layer gets its own lane through it
+    if (back.has(e.from + '>' + e.to)) { chains.push({ e, back: true, path: [cell[e.from], cell[e.to]] }); return; }
+    const path = [cell[e.from]];
+    for (let r = rank[e.from] + 1; r < rank[e.to]; r++) { const lane = { lane: true, up: [path[path.length - 1]] }; rows[r].push(lane); path.push(lane); }
+    cell[e.to].up.push(path[path.length - 1]); path.push(cell[e.to]); chains.push({ e, path });
+  });
+  rows.forEach((row, r) => { if (r) { row.forEach((c) => c.w = c.up.length ? c.up.reduce((a, u) => a + u.at, 0) / c.up.length : 0); row.sort((a, b) => a.w - b.w); } row.forEach((c, i) => c.at = (i + .5) / row.length); });
+  const free = { w: innerWidth - (innerWidth > 820 ? $('dock').offsetWidth + 40 : 32) - (document.body.classList.contains('nopanel') ? 16 : innerWidth > 820 ? $('panel').offsetWidth + 40 : 0), h: innerHeight - 190 };
+  let best = null;
+  const place = (down, bands) => {
+    const per = Math.ceil(rows.length / bands), box = { w: 0, h: 0 }; let y0 = 0;
+    const pos = new Map();
+    const size = (c) => c.lane ? (down ? { w: LANE, h: H } : { w: W, h: LANE }) : [START, END].includes(c.id) ? { w: 96, h: 38 } : { w: W, h: H };
+    if (down) {
+      const wide = Math.max(...rows.map((r) => r.reduce((a, c) => a + size(c).w + 40, -40))); let y = 0;
+      rows.forEach((row) => { const w = row.reduce((a, c) => a + size(c).w + 40, -40), h = Math.max(...row.map((c) => c.lane ? 0 : size(c).h)); let x = (wide - w) / 2;
+        row.forEach((c) => { const s = size(c); pos.set(c, { x, y: y + (h - (c.lane ? h : s.h)) / 2, w: s.w, h: c.lane ? h : s.h, band: 0, dir: 0 }); x += s.w + 40; }); y += h + GAPY; });
+      box.w = wide; box.h = y - GAPY;
+    } else for (let b = 0; b < bands; b++) {
+      const part = rows.slice(b * per, (b + 1) * per), tall = Math.max(0, ...part.map((r) => r.reduce((a, c) => a + size(c).h + 34, -34)));
+      part.forEach((row, i) => { const col = b % 2 ? per - 1 - i : i, h = row.reduce((a, c) => a + size(c).h + 34, -34); let y = y0 + (tall - h) / 2;
+        row.forEach((c) => { const s = size(c); pos.set(c, { x: col * (W + GAPX) + (W - s.w) / 2, y, w: s.w, h: s.h, band: b, dir: b % 2 ? -1 : 1 }); y += s.h + 34; }); });
+      y0 += tall + GAPY + 20; box.w = per * (W + GAPX) - GAPX + (bands > 1 ? 40 : 0); box.h = y0 - GAPY - 20;
+    }
+    const scale = Math.min(free.w / box.w, free.h / box.h, 1.05);
+    if (!best || scale > best.scale * 1.04) best = { scale, box, pos, down, chains };
+  };
+  place(true, 1); for (let b = 1; b <= Math.min(8, rows.length); b++) place(false, b);
+  return best;
+}
+let L;
+function route(chain) {                         // corner points of an edge, before rounding
+  const p = chain.path.map((c) => L.pos.get(c)), pts = [], a0 = p[0], z = p[p.length - 1];
+  const cx = (r) => r.x + r.w / 2, cy = (r) => r.y + r.h / 2;
+  if (chain.back) { const y = Math.max(a0.y + a0.h, z.y + z.h) + 30; return [[cx(a0) + 26, a0.y + a0.h], [cx(a0) + 26, y], [cx(z) - 26, y], [cx(z) - 26, z.y + z.h + 8]]; }
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[i], b = p[i + 1], tail = i + 2 === p.length ? 8 : 0;
+    if (L.down) { const y1 = a.y + a.h, y2 = b.y - tail, m = (y1 + b.y) / 2; pts.push([cx(a), y1], [cx(a), m], [cx(b), m], [cx(b), y2]); }
+    else if (a.band !== b.band) {               // folding to the next row: straight down, or round the outside past other cards
+      const alone = [a, b].every((r) => [...L.pos.values()].filter((q) => q.band === r.band && Math.abs(cx(q) - cx(r)) < 1).length === 1), d = a.dir;
+      if (alone) pts.push([cx(a), a.y + a.h], [cx(b), b.y - tail]);
+      else { const x1 = d > 0 ? a.x + a.w : a.x, x2 = d > 0 ? b.x + b.w : b.x, x = d > 0 ? Math.max(x1, x2) + 34 : Math.min(x1, x2) - 34; pts.push([x1, cy(a)], [x, cy(a)], [x, cy(b)], [x2 + d * tail, cy(b)]); }
+    }
+    else { const d = a.dir, x1 = d > 0 ? a.x + a.w : a.x, x2 = (d > 0 ? b.x : b.x + b.w) - d * tail, m = (x1 + (d > 0 ? b.x : b.x + b.w)) / 2; pts.push([x1, cy(a)], [m, cy(a)], [m, cy(b)], [x2, cy(b)]); }
+  }
+  return pts;
+}
+function rounded(pts) {
+  const p = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > .5); let d = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++) { const [a, b, c] = [p[i - 1], p[i], p[i + 1]], l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(16, l1 / 2, l2 / 2);
+    d += `L${b[0] + (a[0] - b[0]) / l1 * r},${b[1] + (a[1] - b[1]) / l1 * r}Q${b} ${b[0] + (c[0] - b[0]) / l2 * r},${b[1] + (c[1] - b[1]) / l2 * r}`; }
+  return d + `L${p[p.length - 1]}`;
+}
+
+/* ---------- who reads a key from here on ---------- */
+const reach = {};
+ids.forEach((i) => { const seen = new Set(), go = [i]; while (go.length) { const x = go.pop(); if (seen.has(x)) continue; seen.add(x); go.push(...out[x]); } reach[i] = seen; });
+const readsAt = (id, k) => N[id] && (N[id].reads.includes(k) || N[id].routes_on.includes(k));
+const readAhead = (id, k) => K[k]?.status === 'output' || [...reach[id]].some((x) => readsAt(x, k));
+const carriedInto = (id) => id === END ? finals : N[id]?.carried || {};
+const wastedAt = (id) => id === END ? Object.fromEntries(D.keys.filter((k) => k.waste).map((k) => [k.name, k.size])) : N[id]?.wasted || {};
+const heaviest = Math.max(1, ...ids.map((i) => sum(carriedInto(i))));
+const thick = (n) => n ? 2.5 + 15 * Math.sqrt(n / heaviest) : 1.5;
+
+/* ---------- drawing ---------- */
+const S = { view: 'map', keys: [], node: null, finding: null, panel: 'waste', step: null, turn: 0, zoom: { x: 0, y: 0, k: 1 } };
+const NAMES = { [START]: 'Start', [END]: 'End' };
+const ICON = { load: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', read: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>', fork: '<path d="M6 4v6a4 4 0 0 0 4 4h8M14 10l4 4-4 4"/>', box: '<rect x="4" y="4" width="16" height="16" rx="4"/>' };
+function nodeCard(n, i) {
+  const p = L.pos.get([...L.pos.keys()].find((c) => c.id === n)), at = `left:${p.x}px;top:${p.y}px;animation-delay:${i * 35}ms`;
+  if (NAMES[n]) return `<div class="node end" data-n="${n}" style="${at}">${NAMES[n]}</div>`;
+  const d = N[n], wrote = Object.values(d.writes).filter((w) => w.times > w.same), heavy = wrote.reduce((a, w) => a + w.size, 0) > d.size * .25;
+  const icon = heavy ? ['load', '--info'] : d.routes_on.length ? ['fork', '--idle'] : d.reads.length ? ['read', '--good'] : ['box', '--text-3'];
+  return `<button class="node" data-n="${esc(n)}" style="${at}"><span class="tags"></span><span class="mark"></span><span class="head"><span class="ico" style="--c:var(${icon[1]})"><svg class="i" viewBox="0 0 24 24">${ICON[icon[0]]}</svg></span><span style="min-width:0"><span class="title" style="display:block">${esc(d.label)}</span><span class="sub" style="display:block">${esc(n)}</span></span></span><span class="desc"></span><span class="bar"></span><span class="foot"></span></button>`;
+}
+function drawMap() {
+  L = layout();
+  $('nodes').innerHTML = ids.map(nodeCard).join('');
+  $('edges').innerHTML = L.chains.map((c, i) => { const pts = route(c), d = rounded(pts), e = pts[pts.length - 1], f = [...pts].reverse().find((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) > 1), a = Math.atan2(e[1] - f[1], e[0] - f[0]) * 180 / Math.PI;
+    return `<g data-e="${i}"><path class="pipe" d="${d}"/><path class="core" d="${d}"/><path class="dots" d="${d}"/><path class="tip" style="stroke:none" d="M-3,-9L9,0L-3,9Z" transform="translate(${e}) rotate(${a})"/></g>`; }).join('');
+  document.querySelectorAll('.node[data-n]').forEach((el) => el.onclick = () => { if (N[el.dataset.n] && !moved) pickNode(el.dataset.n); });
+  paint(); fit();
+}
+function tagsFor(id, keys) {
+  const n = N[id]; if (!n) return [];
+  const put = keys.some((k) => n.writes[k] && n.writes[k].times > n.writes[k].same), again = keys.filter((k) => n.writes[k]?.same), read = keys.some((k) => readsAt(id, k)), has = keys.some((k) => n.carried[k]);
+  const t = []; if (put) t.push(['Put in here', '--info', 't-info']); if (again.length) t.push(['Saved again', '--warn', 't-warn']); if (read) t.push(['Read here', '--good', 't-good']);
+  if (!t.length && has) t.push(['Carried, not read', '--bad', 't-bad']); return t;
+}
+function paint() {
+  const step = S.step === null ? null : D.trace[S.turn].steps[S.step], keys = S.keys, tracing = keys.length > 0, top = dearest()?.node;
+  document.querySelectorAll('.node[data-n]').forEach((el) => {
+    const id = el.dataset.n, n = N[id]; el.className = 'node' + (n ? '' : ' end');
+    if (!n) return;
+    const carried = step && step.node === id ? step.carried : n.carried, total = sum(carried), show = tracing ? keys.reduce((a, k) => a + (carried[k] || 0), 0) : total;
+    const reads = Object.keys(carried).filter((k) => step && step.node === id ? step.reads.includes(k) || step.routes_on.includes(k) : readsAt(id, k)), used = reads.reduce((a, k) => a + carried[k], 0), waste = sum(n.wasted);
+    const seg = tracing ? [[show, tagsFor(id, keys).some((t) => t[2] === 't-good') ? '--good' : '--bad'], [total - show, null]] : [[used, '--good'], [total - used - waste, null], [waste, '--bad']];
+    el.querySelector('.bar').innerHTML = seg.map(([v, c]) => `<i style="width:${total ? Math.max(0, v) / total * 100 : 0}%;background:${c ? `var(${c})` : 'rgba(var(--ink),.2)'}"></i>`).join('');
+    const names = tracing ? '' : reads.length ? 'Reads ' + reads.join(', ') : n.opaque ? 'What it reads is unknown' : n.whole ? 'Copies the whole state' : 'Reads nothing';
+    el.querySelector('.desc').textContent = tracing ? `${kb(show)} of the ${kb(total)} it receives` : n.summary || names; el.querySelector('.desc').title = n.summary || names;
+    el.querySelector('.foot').innerHTML = `<span class="pill">${kb(total)} in</span>` + (!tracing && waste >= 100 ? `<span class="pill c" style="--c:var(--bad)">${kb(waste)} unused here</span>` : `<span class="pill">${n.runs} run${n.runs > 1 ? 's' : ''}</span>`);
+    const tags = tracing ? tagsFor(id, keys) : []; el.querySelector('.tags').innerHTML = tags.map((t) => `<span class="pill c" style="--c:var(${t[1]})">${t[0]}</span>`).join('');
+    if (tracing) el.classList.add(tags.length ? (tags.find((t) => t[2] === 't-good') || tags.find((t) => t[2] === 't-warn') || tags[0])[2] : 'off');
+    const dear = !tracing && !step && top === id; el.querySelector('.mark').innerHTML = dear ? `<span class="dear" title="${pct(shareOf(C.nodes.find((c) => c.node === id)))} of all ${known() ? 'model spending' : 'model tokens'} in these runs">${COIN}Costliest step · ${pct(shareOf(C.nodes.find((c) => c.node === id)))}</span>` : '';
+    if (dear) el.classList.add('is-dear');
+    if (S.node === id) el.classList.add('sel');
+    if (step) el.classList.add(step.node === id ? 'now' : 'off');
+  });
+  document.querySelectorAll('#edges g[data-e]').forEach((g) => {
+    const { e } = L.chains[g.dataset.e], carried = carriedInto(e.to), pipe = g.children[0], core = g.children[1], dots = g.children[2]; g.removeAttribute('class');
+    let total = sum(carried), bad = sum(wastedAt(e.to));
+    if (tracing) { total = keys.reduce((a, k) => a + (carried[k] || 0), 0); bad = keys.reduce((a, k) => a + (carried[k] && !readAhead(e.to, k) ? carried[k] : 0), 0); if (!total || S.finding?.kind === 'resave' && !keys.length) g.classList.add('off'); else g.classList.add(bad * 2 > total ? 'bad' : 'good'); }
+    pipe.style.strokeWidth = thick(total); core.style.strokeWidth = !tracing && bad > total * .02 ? Math.max(1.5, thick(total) * bad / total) : 0; core.style.opacity = tracing ? 0 : .8; dots.style.opacity = tracing && total ? 1 : 0;
+    if (step) g.classList.toggle('off', !(e.to === step.node));
+  });
+  paintKeys(step);
+  document.querySelectorAll('.tile').forEach((t) => t.classList.toggle('on', keys.includes(t.dataset.k)));
+}
+function keyRow(name, size, max, extra = '', cls = '') { const k = K[name]; if (!k) return ''; return `<button class="key ${cls}" data-k="${esc(name)}" style="${color(k)}" title="${esc(k.summary || STATUS[look(k)][1])}"><b>${esc(name)}</b><span>${extra}${kb(size)}</span><span class="bar"><i style="width:${size / max * 100}%;background:var(--c)"></i></span></button>`; }
+function paintKeys(step) {
+  const sizes = step ? { ...step.carried, ...Object.fromEntries(Object.entries(step.writes).map(([k, w]) => [k, w.size])) } : finals, max = Math.max(1, ...Object.values(finals), ...Object.values(sizes));
+  $('keys').innerHTML = `<div class="hd"><span>${step ? 'State at this step' : 'What’s in the state'}</span><span>${kb(sum(sizes))}</span></div>` + D.keys.map((k) => { const w = step?.writes[k.name], m = !step ? '' : w ? (w.same ? '<em style="--c:var(--warn)">saved again</em>' : '<em style="--c:var(--info)">saved</em>') : step.reads.includes(k.name) || step.routes_on.includes(k.name) ? '<em style="--c:var(--good)">read</em>' : '';
+    return keyRow(k.name, sizes[k.name] || 0, max, m, S.keys.length ? (S.keys.includes(k.name) ? 'on' : 'off') : step && !m ? 'off' : ''); }).join('');
+  bindKeys($('keys'));
+}
+const bindKeys = (el) => el.querySelectorAll('.key').forEach((b) => b.onclick = () => pickKey(b.dataset.k));
+
+/* ---------- panel ---------- */
+const close = '<button class="btn soft" data-back>Back</button>';
+const SEV = { high: '--bad', medium: '--warn', low: '--text-3' };
+const code = (s) => `<pre>${s.split('\n').map((l) => `<span class="${l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : ''}">${esc(l)}</span>`).join('\n')}</pre>`;
+function findingCard(f) {
+  return `<div class="card ${S.finding === f ? 'on' : ''}" style="--c:var(${SEV[f.severity]})"><div class="t"><span>${rich(f.title)}</span></div><div class="d">${rich(f.detail)}</div>${f.note ? `<div class="note"><b>From reading your code</b>${rich(f.note)}</div>` : ''}
+  <div class="row"><button class="btn primary" data-show="${esc(f.id)}">Show on map</button><button class="btn soft" data-fix="${esc(f.id)}">Fix with Claude</button>${f.saves >= 100 && f.kind !== 'prompt' ? `<span class="pill c" style="--c:var(--good)">saves ${kb(f.saves)}${f.kind === 'resave' ? ' a turn' : ''}</span>` : ''}</div>
+  <details><summary>How to fix it</summary><b style="display:block;margin-top:9px">${rich(f.fix.title)}</b><ol>${f.fix.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ol>${f.fix.snippet ? code(f.fix.snippet) : ''}${f.fix.careful ? `<div class="careful">${rich(f.fix.careful)}</div>` : ''}</details></div>`;
+}
+function proofCard() {
+  const p = D.proof; if (!p) return '';
+  const tick = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', where = p.branch ? `On branch <code>${esc(p.branch)}</code>, not merged by stateweight.` : `Compared with <code>${esc(p.against || 'HEAD')}</code>.`;
+  const rest = [p.failing ? `${p.failing} turns fail the same way before and after.` : '', p.varies.length ? `Parts of ${esc(p.varies.join(', '))} change on every run, so those weren’t compared.` : '', p.nodes_ran < p.nodes_total ? `The turns reached ${p.nodes_ran} of ${p.nodes_total} steps.` : '', p.prompts ? '' : 'No model calls were seen.'].filter(Boolean).join(' ');
+  return p.proved ? `<div class="proved" style="--c:var(--good)"><b>${tick}${p.same} of ${p.turns} turns identical</b>The same turns were replayed on the old and new code. Same answers, same steps${p.prompts ? `, same ${p.prompts} prompts to the model` : ''}. ${rest}<div style="margin-top:6px">${where}</div></div>`
+    : `<div class="proved" style="--c:var(--bad)"><b>Not proved: ${p.same} of ${p.turns} turns identical</b>${p.problems.slice(0, 4).map((x) => `<div>${rich(x)}</div>`).join('')}<div style="margin-top:6px">${where}</div></div>`;
+}
+const priceBox = () => measured() ? '' : `<div class="card">${toPrice.map((m, i) => { const at = i ? '-' + i : '', name = m === 'unknown' ? 'your model' : m, row = (id, way, hint) => `<label class="price" style="margin-top:7px">$<input class="num" id="${id}${at}" data-price="${i}" data-way="${way}" inputmode="decimal" placeholder="${hint}" value="${esc(prices[m]?.[way] || '')}" aria-label="Price of ${esc(name)} for a million ${way}put tokens"> per million tokens ${way}</label>`;
+  return (toPrice.length > 1 ? `<b style="display:block;margin-top:${i ? 14 : 0}px">${esc(name)}</b>` : '') + row('price', 'in', '3.00') + row('price-out', 'out', '15.00'); }).join('')}<div class="d" id="priced" style="margin:9px 0 0">${priced()}</div></div>`;
+const priced = () => !C ? '' : (C.priced ? `LangSmith has a price for ${C.priced} of ${C.calls} calls. This is for the rest. ` : '') + (known() ? `<b>${usd(money(C) / C.turns * 1000)}</b> per 1,000 turns` : mixed() ? 'Type the price of each model to see dollars and the costliest step. Your provider lists them.' : 'Type your model’s price to see dollars. Your provider lists it.');
+const costHead = () => { const top = dearest() || C.nodes[0], n = N[top.node]; return `${mixed() ? `<div class="big"><b style="color:var(--dear)">${C.models.length}</b><span>models, with different prices</span></div><p>Steps can’t be compared by tokens alone, so none is marked as the costliest yet.</p>` : `<div class="big"><b style="color:var(--dear)">${pct(shareOf(top))}</b><span>of model ${known() ? 'spending' : 'tokens'} is in one step</span></div><p><button class="btn soft" data-node="${esc(top.node)}">${COIN}${esc(n?.label || top.node)}</button></p>`}`; };
+function costPanel() {
+  if (!C) return `<div class="kind"><span>Cost</span></div><h2>No model calls seen</h2><p>So there’s nothing to price. ${D.enough ? 'The Data check says how to log them.</p><button class="btn soft" data-check>Open the Data check</button>' : 'If your graph does use a model, this may have been measured by an older stateweight: measure again to see costs.</p>'}`;
+  const fs = D.findings.filter((f) => ['calls', 'prompt', 'cache', 'resent'].includes(f.kind)), twice = C.nodes.filter((x) => x.repeated), extra = twice.reduce((a, x) => a + weigh(x) / x.calls * x.repeated, 0);
+  return `<div class="kind"><span>Cost</span></div><div id="cost-head">${costHead()}</div>${priceBox()}
+  ${extra ? `<div class="card"><b>What asking once would save</b><div class="d" style="margin-bottom:0">${twice.length > 1 ? `${twice.length} steps ask` : 'One step asks'} the model more than once in the same run. With one call each time, up to ${known() ? `${usd(extra / C.turns * 1000)} less per 1,000 turns` : `${count(extra / C.turns)} fewer tokens a turn`}${C.seconds ? `, and a shorter wait in ${twice.reduce((a, x) => a + x.repeated, 0)} step runs` : ''}. An upper limit: a merged prompt is longer.</div></div>` : ''}
+  ${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}<h3>How this was worked out</h3><p style="font-size:12.5px">${C.calls} model calls in ${C.turns} turn${C.turns > 1 ? 's' : ''}. ${measured() ? 'Dollars are LangSmith’s own, from its price list.' : 'Dollars use the prices you type, for every call LangSmith didn’t price. Cached tokens aren’t discounted.'} ${C.counted < C.calls ? `${C.calls - C.counted} calls didn’t log their tokens, so those are estimated. ` : ''}Only model calls are counted: hosting, databases and messaging aren’t.</p>`;
+}
+function drawCost() {
+  const box = $('cost'); if (!C) { box.innerHTML = '<div class="box"><p style="margin:0">These runs made no model calls that stateweight could see.</p></div>'; return; }
+  const yes = known(), per = money(C) / C.turns, chat = money(C) / C.conversations, rows = [...C.nodes].sort((a, b) => weigh(b) - weigh(a)), top = dearest()?.node, most = weigh(rows[0]) || 1;
+  const stat = (t, v, s) => `<div class="stat"><span>${t}</span><b>${v}</b><span>${s}</span></div>`;
+  const input = C.cost_in + typedFor(C, 'in'), output = C.cost_out + typedFor(C, 'out');
+  const sent = P ? { state: P.keys.reduce((a, k) => a + k.share, 0), tools: P.sites.reduce((a, s) => a + s.tools * s.calls, 0) / Math.max(1, P.per_turn * C.turns) } : null;
+  const parts = sent && (yes ? C.split : true) ? (() => { const a = yes ? input : C.in, b = yes ? output : C.out, st = Math.min(1, sent.state), tl = Math.min(1 - st, sent.tools);
+    return [['Rest of the prompt', a * (1 - st - tl), '--text-3', 'instructions, and anything the step fetched by itself'], ['State', a * st, '--info', 'text that came from the conversation’s state'], ['Tool descriptions', a * tl, '--idle', 'what the model is told about its tools'], ['Replies', b, '--dear', 'what the model wrote back']].filter((x) => x[1] > 0); })() : [], all = parts.reduce((a, x) => a + x[1], 0) || 1;
+  const chats = [...C.chats].sort((a, b) => weigh(b) - weigh(a)), mid = weigh(chats[Math.floor(chats.length / 2)]) || 1, show = (x) => yes ? usd(x) : count(x) + ' tokens';
+  box.innerHTML = `<div class="stats">${yes ? stat('1,000 turns', usd(per * 1000), `${usd(per)} a turn`) + stat('One conversation', usd(chat), `${(C.turns / C.conversations).toFixed(1)} turns on average`) : stat('One turn', count((C.in + C.out) / C.turns), 'tokens in and out') + stat('One conversation', count((C.in + C.out) / C.conversations), 'tokens in and out')}
+    <div class="stat"><span style="margin:-3px 0 0;white-space:nowrap">Month of <input class="num" id="monthly" inputmode="numeric" value="${monthly}" aria-label="Conversations a month"></span><b id="m-cost">${yes ? usd(chat * monthly) : count((C.in + C.out) / C.conversations * monthly)}</b><span>${yes ? 'conversations' : 'tokens, for conversations'}</span></div>
+    ${C.seconds ? stat('Waiting for the model', (C.seconds / C.turns).toFixed(1) + ' s', 'a turn, on average') : ''}</div>
+  <div class="box"><h3>Where it goes, by step</h3><p>${yes ? 'Dollars per 1,000 turns' : 'Tokens a turn, in and out'}. Pick one to see it on the map.</p><div class="rows">${rows.map((r) => `<button class="rrow" data-node="${esc(r.node)}" title="${esc(r.node)}: ${count(r.in)} tokens in, ${count(r.out)} out, over ${r.calls} calls"><span class="n"><b>${r.node === top ? COIN : ''}<span>${esc(N[r.node]?.label || r.node)}</span></b><small>${r.calls} call${r.calls > 1 ? 's' : ''} in ${r.runs} run${r.runs > 1 ? 's' : ''}${r.seconds ? `, ${(r.seconds / r.calls).toFixed(1)} s each` : ''}</small></span><span class="bar"><i style="width:${weigh(r) / most * 100}%;background:var(--dear);opacity:${r.node === top ? 1 : .55}"></i></span><span class="v">${yes ? usd(money(r) / C.turns * 1000) : count((r.in + r.out) / C.turns)}<small>${pct(shareOf(r))}</small></span></button>`).join('')}</div></div>
+  ${parts.length ? `<div class="box"><h3>What you pay for</h3><p>${C.cached ? `${pct(C.cached / C.in)} of what’s sent was billed at a cached rate.` : 'None of what’s sent was marked as cached.'}${C.stored ? ` ${pct(C.stored / C.in)} was written to the cache, which costs extra.` : ''} Which text came from the state is matched by words, so it’s approximate.</p><div class="whole">${parts.map(([n, v, c, w]) => `<i style="--c:var(${c});flex:${v / all * 100} 1 0" title="${n}: ${show(v / C.turns * (yes ? 1000 : 1))} ${yes ? 'per 1,000 turns' : 'a turn'}, ${w}"></i>`).join('')}</div><div class="lg">${parts.map(([n, v, c]) => `<div><i style="--c:var(${c})"></i>${n} <b>${pct(v / all)}</b></div>`).join('')}</div></div>` : ''}
+  ${C.models.length > 1 ? `<div class="box"><h3>By model</h3><p>${yes ? 'Dollars per 1,000 turns' : 'Tokens a turn'}.</p><div class="rows">${C.models.map((m) => `<div class="rrow"><span class="n"><b><span>${esc(m.model === 'unknown' ? 'Model not logged' : m.model)}</span></b><small>${m.calls} call${m.calls > 1 ? 's' : ''}</small></span><span class="bar"><i style="width:${shareOf(m) * 100}%;background:var(--dear);opacity:.55"></i></span><span class="v">${yes ? usd(money(m) / C.turns * 1000) : count((m.in + m.out) / C.turns)}<small>${pct(shareOf(m))}</small></span></div>`).join('')}</div></div>` : ''}
+  ${chats.length > 2 ? `<div class="box"><h3>By conversation</h3><p>The dearest cost ${show(weigh(chats[0]))}, ${(weigh(chats[0]) / mid).toFixed(1)} times the one in the middle.</p><div class="cols">${chats.map((c) => `<i style="height:${Math.max(3, weigh(c) / weigh(chats[0]) * 100)}%" title="${esc(c.name)}: ${show(weigh(c))}, ${c.turns} turn${c.turns > 1 ? 's' : ''}"></i>`).join('')}</div></div>` : ''}`;
+  box.querySelectorAll('[data-node]').forEach((b) => b.onclick = () => { view('map'); if (N[b.dataset.node]) pickNode(b.dataset.node); });
+  $('monthly').oninput = (e) => { monthly = Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0); try { localStorage.setItem('stateweight-monthly', monthly); } catch {} $('m-cost').textContent = known() ? usd(money(C) / C.conversations * monthly) : count((C.in + C.out) / C.conversations * monthly); };
+}
+const LEVEL = { bad: '--bad', warn: '--warn', good: '--good' }, VERDICT = { yes: '--good', partly: '--warn', no: '--bad' };
+function checkPanel() {
+  const e = D.enough, gaps = e.checks.filter((c) => c.level !== 'good'), fine = e.checks.filter((c) => c.level === 'good'), days = D.source?.first ? `From ${D.source.first}${D.source.last !== D.source.first ? ` to ${D.source.last}` : ''}. ` : '';
+  return `<div class="kind"><span>Data check</span>${close}</div><h2 style="color:var(${VERDICT[e.verdict]})">${esc(e.words)}</h2><p>${fine.length} of ${e.checks.length} checks passed. ${days}${gaps.length ? 'Here’s what to log or run next, the most important first.' : 'Nothing to add.'}</p>
+  ${gaps.map((c, i) => `<div class="card check" style="--c:var(${LEVEL[c.level]})"><div class="t"><span>${rich(c.title)}</span><span class="pill" style="font-weight:400;align-self:flex-start">${esc(c.about)}</span></div><div class="d" style="margin-bottom:0">${rich(c.detail)}</div>
+    ${c.steps.length || c.snippet ? `<details ${i === 0 ? 'open' : ''}><summary>${c.snippet ? 'What to log' : 'What to do'}</summary>${c.steps.length > 1 ? `<ol>${c.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ol>` : `<p style="margin:8px 0;font-size:13px">${rich(c.steps[0] || '')}</p>`}${c.snippet ? code(c.snippet) : ''}${c.careful ? `<div class="careful">${rich(c.careful)}</div>` : ''}</details>` : ''}
+    ${c.copy ? `<div class="row" style="margin-top:10px"><button class="btn soft" data-copy="${esc(c.id)}">Ask Claude how to reach them</button></div>` : ''}</div>`).join('')}
+  ${fine.length ? '<h3>Already fine</h3>' + fine.map((c) => `<div class="fine"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>${rich(c.title)}</span></div>`).join('') : ''}
+  ${SERVER?.langsmith ? `<button class="btn soft" data-link style="margin-top:14px">${D.source?.kind === 'langsmith' ? 'Read more traces' : 'Connect LangSmith'}</button>` : ''}<p style="font-size:12.5px;margin-top:14px">The limits behind these checks are rules of thumb, not statistics.</p>`;
+}
+const costOf = (id) => { const c = C?.nodes.find((x) => x.node === id); return c ? `<h3>What it costs</h3><p>${known() ? `<b>${usd(money(c) / C.turns * 1000)}</b> per 1,000 turns, ` : ''}${pct(shareOf(c))} of ${known() ? 'model spending' : 'all model tokens'}. ${c.calls} call${c.calls > 1 ? 's' : ''} in ${c.runs} run${c.runs > 1 ? 's' : ''}${c.repeated ? `; ${c.repeated} run${c.repeated > 1 ? 's' : ''} made more than one` : ''}${c.seconds ? `. About ${(c.seconds / c.calls).toFixed(1)} s each` : ''}.</p>` : ''; };
+function promptPanel() {
+  if (!P) return `<div class="kind"><span>Prompts</span></div><h2>No model calls seen</h2><p>stateweight notices LangChain models and SDKs that use httpx, such as OpenAI’s and Anthropic’s. With a hand-written fake model, add <code>stateweight.prompt(messages)</code> to it.</p>`;
+  const fs = D.findings.filter((f) => ['prompt', 'cache', 'resent'].includes(f.kind) || f.kind === 'growth' && P.keys.some((k) => k.name === f.keys[0])), same = P.keys.filter((k) => k.same).reduce((a, k) => a + k.share, 0);
+  return `<div class="kind"><span>Prompts</span></div><div class="big"><b>${P.per_turn >= 10000 ? (P.per_turn / 1000).toFixed(0) + 'k' : P.per_turn.toLocaleString('en-US')}</b><span>tokens to the model each turn</span></div><p>${same >= .05 ? `${pct(same)} of it is the same text in every call.` : 'No large part of it is the same in every call.'}</p>
+  ${priceBox()}
+  ${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}<h3>How this was measured</h3><p style="font-size:12.5px">${P.calls} model calls in ${D.runs.turns} turns. ${P.counted ? 'Token counts come from the provider.' : 'Tokens are estimated at 4 characters each.'} Which key the text came from is worked out by matching words, so short values can be missed. </p>`;
+}
+function drawPrompts() {
+  const box = $('prompts'); if (!P) { box.innerHTML = '<div class="site"><p style="margin:0;color:var(--text-2)">These runs made no model calls that stateweight could see.</p></div>'; return; }
+  const wide = box.clientWidth - 36, top = P.sites[0].tokens;
+  box.innerHTML = P.sites.map((s) => {
+    const parts = [...s.keys.map((k) => ({ ...k, c: k.same ? '--warn' : k.grows ? '--info' : '--good', say: k.same ? 'same in every call' : k.grows ? 'grows every turn' : 'changes' })), { name: 'Tool descriptions', tokens: s.tools, fixed: 1, c: '--text-3', say: 'not from the state' }, { name: 'Rest of the prompt', tokens: s.rest, fixed: 1, c: '--text-3', say: 'not from the state' }].filter((k) => k.tokens > 0);
+    const small = parts.filter((k) => k.tokens / s.tokens * wide < 92);
+    return `<div class="site"><div class="head"><span style="min-width:0"><span class="title" style="display:block">${esc(N[s.node]?.label || s.node)}</span><span class="sub" style="display:block">${s.calls} call${s.calls > 1 ? 's' : ''}</span></span><span>${tk(s.tokens)} a call</span></div>
+    <div class="parts">${parts.map((k) => `<button class="tile ${small.includes(k) ? 's' : ''} ${k.fixed ? 'fixed' : ''}" ${k.fixed ? 'tabindex="-1"' : `data-k="${esc(k.name)}"`} title="${esc(k.name)}: ${tk(k.tokens)}, ${k.say}" style="--c:var(${k.c});flex-grow:${k.tokens}"><b>${esc(k.name)}</b><span>${tk(k.tokens)}</span><span>${k.say}</span></button>`).join('')}</div>
+    ${small.length ? `<div class="small">${small.map((k) => `<span class="pill c" style="--c:var(${k.c})">${esc(k.name)} ${tk(k.tokens)}</span>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  box.querySelectorAll('.tile[data-k]').forEach((t) => t.onclick = () => K[t.dataset.k] && pickKey(t.dataset.k));
+}
+function wastePanel() {
+  const s = D.state, extra = s.waste + (s.repeated || 0), share = s.size ? Math.min(1, extra / s.size) : 0, first = D.findings.filter((f) => f.severity !== 'low'), rest = D.findings.filter((f) => f.severity === 'low'), b = D.before, r = D.runs;
+  let h = `<div class="kind"><span>Waste</span></div><div class="big"><b style="color:var(${share >= .2 ? '--bad' : share >= .05 ? '--warn' : '--good'})">${pct(share)}</b><span>of this state is ${s.repeated && !s.waste ? 'repeated text' : 'wasted'}</span></div><div class="bar" style="margin-bottom:10px"><i style="width:${share * 100}%;background:var(--bad)"></i><i style="width:${100 - share * 100}%;background:var(--good)"></i></div><p>${s.waste || !s.repeated ? `${kb(s.waste)} of the ${kb(s.size)} each conversation holds is either read by nobody or a copy every conversation has.` : ''}${s.repeated ? ` About ${kb(s.repeated)}${s.waste ? '' : ` of the ${kb(s.size)} each conversation holds`} is a second copy of text the same key already has.` : ''}</p>`;
+  h += proofCard();
+  if (b && (b.size !== s.size || b.waste_share !== s.waste_share)) { const good = s.size <= b.size; h += `<div class="note"><b>Since the last run</b>State ${kb(b.size)} → ${kb(s.size)}, <span style="color:var(${good ? '--good' : '--bad'})">${b.size ? pct(Math.abs(1 - s.size / b.size)) : ''} ${good ? 'lighter' : 'heavier'}</span>. Waste ${pct(b.waste_share)} → ${pct(s.waste_share)}.</div>`; }
+  if (first.length) h += '<h3>Fix these first</h3>' + first.map(findingCard).join('');
+  if (rest.length) h += '<h3>Good to tidy up</h3>' + rest.map(findingCard).join('');
+  if (!D.findings.length) h += '<div class="card"><b>Nothing to fix.</b> Every key is read, and nothing is saved twice.</div>';
+  if (D.hypotheticals.length) h += '<h3>What if…</h3>' + D.hypotheticals.map((q, i) => `<details class="card" style="margin-top:0"><summary style="color:var(--text);font-size:13.5px;font-weight:500">${rich(q.question)}</summary><div class="d">${rich(q.answer)}</div><div class="row">${q.keys.length ? `<button class="btn soft" data-what="${i}">Show on map</button>` : ''}<span class="pill">${q.source === 'measured' ? 'Worked out from these runs' : 'Claude’s estimate'}</span></div></details>`).join('');
+  h += `<h3>How this was measured</h3><p style="font-size:12.5px">${r.turns} turn${r.turns > 1 ? 's' : ''} in ${r.conversations} conversation${r.conversations > 1 ? 's' : ''}, reaching ${r.nodes_ran} of ${r.nodes_total} nodes. ${r.failed ? `<b>${r.failed} turn${r.failed > 1 ? 's' : ''} failed part-way</b>, so what comes after isn’t measured. ` : ''}${r.searched_code ? `Unused keys were checked against ${r.files} code file${r.files > 1 ? 's' : ''}.` : 'The project’s code wasn’t searched, so nothing is called unused for certain.'} ${D.source?.kind === 'langsmith' ? `Read from LangSmith traces, not a live run. Sizes come from the traces. ${D.source.code ? 'Who reads each key is worked out from the code, so a step may be shown reading a key it only reads sometimes.' : 'Traces don’t say who reads each key.'} ` : ''}Saver: ${esc(D.saver.name || 'none')}. This page holds key names and sizes, never values.</p>${legend()}`;
+  return h;
+}
+const legend = () => `<h3>Reading the map</h3><div class="legend"><div><i style="--c:var(--pipe)"></i>State moving between steps: thicker is heavier</div><div><i style="--c:var(--bad)"></i>Waste, or a key nobody ahead will read</div><div><i style="--c:var(--good)"></i>On its way to a step that reads it</div>${dearest() ? '<div><i style="--c:var(--dear)"></i>The step that spends the most on the model</div>' : ''}</div>`;
+function keyPanel(k) {
+  const fs = D.findings.filter((f) => f.keys.includes(k.name)), carriers = D.nodes.filter((n) => n.carried[k.name] && !readsAt(n.id, k.name)).length;
+  return `<div class="kind"><span>State key</span>${close}</div><h2 class="mono">${esc(k.name)}</h2><p>${rich(k.summary)}</p><div class="row" style="margin-bottom:12px"><span class="pill">${kb(k.size)}</span><span class="pill">${pct(k.size / Math.max(1, D.state.size))} of the state</span><span class="pill c" style="${color(k)}">${STATUS[look(k)][1]}</span></div>
+  <div class="list">${line('Put in by', k.written_by)}${line('Read by', k.read_by)}<div>Carried unread through <b>${carriers}</b> step${carriers === 1 ? '' : 's'}</div>${Object.keys(k.rewrites).length ? line('Saved again, unchanged, by', Object.keys(k.rewrites)) : ''}${k.same_in > 1 ? `<div>The same value was in ${k.same_in} of ${k.conversations} conversations</div>` : ''}</div>
+  ${k.blind.length ? `<p class="careful" style="margin-top:10px;color:var(--warn)">${rich('`' + k.blind.join('`, `') + '`')} handled the whole state at once, so it may read this unseen.</p>` : ''}
+  ${sentLine(k.name)}
+  ${k.growth.length ? `<h3>Size after each turn</h3>${spark(k.growth)}` : ''}${k.in_code.length ? `<h3>Read in code</h3><div class="list">${k.in_code.map((w) => `<code>${esc(w.file)}:${w.line}</code>`).join('')}</div>` : ''}${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}${legend()}`;
+}
+const sentLine = (n) => { const k = P?.keys.find((x) => x.name === n); return k && k.per_turn ? `<h3>Sent to the model</h3><p>${tk(k.per_turn)} a turn, ${k.share < .01 ? 'under 1%' : pct(k.share)} of everything sent${k.same ? ', and the same text in every call' : k.grows ? ', growing every turn' : ''}.</p>` : ''; };
+const line = (t, a) => `<div>${t} ${a.length ? a.map((x) => `<code>${esc(NAMES[x] ? 'the caller' : x)}</code>`).join(', ') : '<b>nobody</b>'}</div>`;
+const spark = (g) => { const m = Math.max(...g); return `<svg class="spark" viewBox="0 0 300 54" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke" d="M${g.map((v, i) => `${i / (g.length - 1) * 298 + 1},${50 - v / m * 44}`).join('L')}"/></svg><p>${kb(g[0])} → ${kb(g[g.length - 1])} in ${g.length} turns</p>`; };
+function nodePanel(n) {
+  const max = Math.max(1, ...Object.values(n.carried)), fs = D.findings.filter((f) => f.nodes.includes(n.id));
+  const rows = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => keyRow(k, v, max)).join('');
+  const reads = Object.fromEntries(Object.entries(n.carried).filter(([k]) => readsAt(n.id, k))), rest = Object.fromEntries(Object.entries(n.carried).filter(([k]) => !readsAt(n.id, k)));
+  return `<div class="kind"><span>Step in the graph</span>${close}</div><h2>${esc(n.label)}</h2><p>${rich(n.summary)}</p>${n.source.file ? `<p><code>${esc(n.source.file)}:${n.source.line}</code></p>` : ''}<div class="row"><span class="pill">${kb(n.size)} in</span><span class="pill">${n.runs} run${n.runs > 1 ? 's' : ''}</span>${n.seconds ? `<span class="pill">${n.seconds.toFixed(1)} s each</span>` : ''}${n.resaves / n.runs >= 100 ? `<span class="pill c" style="--c:var(--warn)">${kb(n.resaves / n.runs)} saved again each run</span>` : ''}</div>
+  ${n.opaque ? `<p style="margin-top:10px">${D.source?.kind === 'langsmith' ? 'Its code wasn’t found, so what it reads is unknown.' : 'This step is a subgraph or an object stateweight can’t look inside, so only its input and output are measured.'}</p>` : ''}${costOf(n.id)}${sentBy(n.id)}<h3>Reads</h3><div class="list">${rows(reads) || `<div>${n.opaque ? 'Unknown' : 'Nothing'}</div>`}</div><h3>${n.opaque ? 'Receives' : 'Carries without reading'}</h3><div class="list">${rows(rest) || '<div>Nothing</div>'}</div><h3>Saves</h3><div class="list">${Object.entries(n.writes).map(([k, w]) => keyRow(k, w.size, Math.max(1, ...Object.values(n.writes).map((x) => x.size)), w.same ? '<em style="--c:var(--warn)">unchanged</em>' : '')).join('') || '<div>Nothing</div>'}</div>${fs.length ? '<h3>What to do</h3>' + fs.map(findingCard).join('') : ''}`;
+}
+const sentBy = (id) => { const s = P?.sites.find((x) => x.node === id); return s ? `<h3>Sends to the model</h3><p>${tk(s.tokens)} a call: ${[...s.keys.filter((k) => k.tokens).map((k) => `<code>${esc(k.name)}</code> ${pct(k.tokens / s.tokens)}`), `not from the state ${pct((s.rest + s.tools) / s.tokens)}`].join(', ')}.</p>` : ''; };
+function drawPanel(keep) {
+  const p = $('panel'), top = p.scrollTop; p.innerHTML = S.node ? nodePanel(N[S.node]) : S.panel === 'key' && K[S.keys[0]] ? keyPanel(K[S.keys[0]]) : S.panel === 'check' ? checkPanel() : S.view === 'prompts' ? promptPanel() : S.view === 'cost' ? costPanel() : wastePanel(); p.scrollTop = keep ? top : 0;
+  bindKeys(p);
+  p.querySelectorAll('[data-back]').forEach((b) => b.onclick = reset);
+  document.querySelectorAll('[data-price]').forEach((box) => box.oninput = () => { const m = toPrice[box.dataset.price]; prices[m] = { ...prices[m], [box.dataset.way]: box.value.replace(',', '.') }; try { localStorage.setItem('stateweight-prices', JSON.stringify(prices)); } catch {} $('priced').innerHTML = priced(); if ($('cost-head')) { $('cost-head').innerHTML = costHead(); $('cost-head').querySelectorAll('[data-node]').forEach((b) => b.onclick = () => { view('map'); pickNode(b.dataset.node); }); } if (S.view === 'cost') drawCost(); paint(); });
+  p.querySelectorAll('[data-node]').forEach((b) => b.onclick = () => { view('map'); if (N[b.dataset.node]) pickNode(b.dataset.node); });
+  p.querySelectorAll('[data-check]').forEach((b) => b.onclick = openCheck);
+  p.querySelectorAll('[data-link]').forEach((b) => b.onclick = () => window.stateweightConnect());
+  p.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(D.enough.checks.find((c) => c.id === b.dataset.copy).copy));
+  p.querySelectorAll('[data-show]').forEach((b) => b.onclick = () => showFinding(D.findings.find((f) => f.id === b.dataset.show)));
+  p.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => copy(D.findings.find((f) => f.id === b.dataset.fix).prompt));
+  p.querySelectorAll('[data-what]').forEach((b) => b.onclick = () => { S.keys = D.hypotheticals[b.dataset.what].keys.filter((k) => K[k]); S.finding = null; view('map'); paint(); });
+}
+function openPanel(yes) { document.body.classList.toggle('nopanel', !yes); $('b-waste').classList.toggle('on', yes && S.panel !== 'check'); $('b-check').classList.toggle('on', yes && S.panel === 'check'); }
+function openCheck() { stop(); Object.assign(S, { keys: [], node: null, finding: null, panel: 'check' }); openPanel(true); drawPanel(); paint(); }
+function pickKey(k) { if (S.keys.length === 1 && S.keys[0] === k && S.panel === 'key') return reset(); stop(); Object.assign(S, { keys: [k], node: null, finding: null, panel: 'key' }); openPanel(true); drawPanel(); paint(); }
+function pickNode(n) { stop(); Object.assign(S, { keys: [], node: n, finding: null, panel: 'node' }); openPanel(true); drawPanel(); paint(); }
+function showFinding(f) { if (!f.keys.length && N[f.nodes[0]]) { view('map'); return pickNode(f.nodes[0]); } stop(); Object.assign(S, { keys: f.keys, node: null, finding: f, panel: 'waste' }); view('map'); drawPanel(true); paint(); }
+function reset() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste' }); $('b-check').classList.remove('on'); $('b-waste').classList.toggle('on', !document.body.classList.contains('nopanel')); drawPanel(); paint(); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Copied. Paste it into Claude Code or Codex.'); }
+let toastTimer; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2600); }
+
+/* ---------- replaying a turn ---------- */
+let timer = null;
+function stop() { clearInterval(timer); timer = null; S.step = null; $('play').hidden = true; $('ask').hidden = false; $('b-play').classList.remove('on'); }
+function startReplay() { Object.assign(S, { keys: [], node: null, finding: null, panel: 'waste', step: 0 }); $('ask').hidden = true; $('answer').hidden = true; $('b-play').classList.add('on'); view('map'); drawPanel(); replay(); }
+const listed = (a) => a.length > 3 ? a.slice(0, 3).map((k) => `<code>${esc(k)}</code>`).join(', ') + ` and ${a.length - 3} more` : a.map((k) => `<code>${esc(k)}</code>`).join(', ');
+function replay() {
+  const t = D.trace[S.turn], s = t.steps[S.step], w = Object.entries(s.writes), fresh = w.filter(([, x]) => !x.same).map(([k]) => k), same = w.filter(([, x]) => x.same), reads = [...new Set([...s.reads, ...s.routes_on])];
+  $('play').hidden = false;
+  $('play').innerHTML = `<div class="w">Step ${S.step + 1} of ${t.steps.length} · <select aria-label="Turn">${D.trace.map((x, i) => `<option value="${i}" ${i === S.turn ? 'selected' : ''}>Turn ${x.turn}: ${esc(x.conversation)}</option>`).join('')}</select></div><div class="row"><button class="btn icon soft" data-p="-1" aria-label="Previous step">←</button><button class="btn icon soft" data-p="play" aria-label="Play or pause">${timer ? '❚❚' : '▶'}</button><button class="btn icon soft" data-p="1" aria-label="Next step">→</button><button class="btn icon soft" data-p="x" aria-label="Close">✕</button></div>
+  <div class="s"><b>${esc(N[s.node]?.label || s.node)}</b> gets ${kb(sum(s.carried))} and ${D.source?.kind === 'langsmith' ? 'can read' : 'reads'} ${reads.length ? `${listed(reads)} (${kb(reads.reduce((a, k) => a + (s.carried[k] || 0), 0))})` : 'nothing'}.${fresh.length ? ` It saves ${listed(fresh)}.` : ''}${same.length ? ` <span style="color:var(--warn)">It saves ${listed(same.map(([k]) => k))} again, unchanged (${kb(same.reduce((a, [, x]) => a + x.size, 0))}).</span>` : ''}${s.failed ? ' It failed.' : ''}</div><div class="steps">${t.steps.map((_, i) => `<button aria-label="Step ${i + 1}" data-s="${i}" class="${i <= S.step ? 'on' : ''}"><i></i></button>`).join('')}</div>`;
+  $('play').querySelector('select').onchange = (e) => { S.turn = +e.target.value; S.step = 0; replay(); };
+  $('play').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { S.step = +b.dataset.s; replay(); });
+  $('play').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { const p = b.dataset.p; if (p === 'x') { stop(); paint(); } else if (p === 'play') { if (timer) { clearInterval(timer); timer = null; } else { if (S.step === t.steps.length - 1) S.step = 0; timer = setInterval(() => { if (S.step >= D.trace[S.turn].steps.length - 1) { clearInterval(timer); timer = null; } else S.step++; replay(); }, 1900); } replay(); } else { S.step = Math.min(t.steps.length - 1, Math.max(0, S.step + +p)); replay(); } });
+  paint();
+}
+
+/* ---------- sizes: a squarified treemap ---------- */
+function drawSizes() {
+  const box = $('sizes').getBoundingClientRect(), items = D.keys.filter((k) => k.size > 0), total = items.reduce((a, k) => a + k.size, 0) || 1, area = box.width * box.height;
+  const cells = []; let x = 0, y = 0, w = box.width, h = box.height, i = 0;
+  while (i < items.length) {
+    const side = Math.min(w, h); let row = [], best = Infinity;
+    while (i + row.length < items.length) { const next = [...row, Math.max(items[i + row.length].size / total * area, 1)], s = next.reduce((a, b) => a + b, 0), worst = Math.max(side * side * Math.max(...next) / (s * s), s * s / (side * side * Math.min(...next))); if (worst > best) break; best = worst; row = next; }
+    const s = row.reduce((a, b) => a + b, 0), d = s / side; let at = 0;
+    row.forEach((a, j) => { const l = a / d; cells.push([items[i + j], w >= h ? [x, y + at, d, l] : [x + at, y, l, d]]); at += l; });
+    if (w >= h) { x += d; w -= d; } else { y += d; h -= d; } i += row.length;
+  }
+  $('sizes').innerHTML = cells.filter(([, r]) => r[2] > 14 && r[3] > 14).map(([k, r]) => `<button class="tile ${r[2] < 90 || r[3] < 50 ? 's' : ''}" data-k="${esc(k.name)}" title="${esc(k.name)}: ${kb(k.size)}, ${STATUS[look(k)][1]}" style="${color(k)};left:${r[0]}px;top:${r[1]}px;width:${Math.max(3, r[2] - 6)}px;height:${Math.max(3, r[3] - 6)}px"><b>${esc(k.name)}</b><span>${kb(k.size)} · ${pct(k.size / total)}</span><span>${STATUS[look(k)][1]}</span></button>`).join('');
+  $('sizes').querySelectorAll('.tile').forEach((t) => t.onclick = () => pickKey(t.dataset.k));
+}
+function view(v) {
+  const from = S.view; S.view = v; ['map', 'sizes', 'prompts', 'cost'].forEach((x) => $('v-' + x).classList.toggle('on', x === v));
+  $('sizes').hidden = v !== 'sizes'; $('prompts').hidden = v !== 'prompts'; $('cost').hidden = v !== 'cost'; $('world').style.visibility = v === 'map' ? '' : 'hidden';
+  if (v !== 'map') { stop(); ({ sizes: drawSizes, prompts: drawPrompts, cost: drawCost })[v](); paint(); }
+  if (from !== v && [v, from].some((x) => x === 'prompts' || x === 'cost') && S.panel === 'waste' && !S.node) drawPanel();
+}
+
+/* ---------- moving around ---------- */
+let moved = false;
+function move(anim) { $('world').classList.toggle('anim', !!anim); const z = S.zoom; $('world').style.transform = `translate(${z.x}px,${z.y}px) scale(${z.k})`; $('stage').style.backgroundPosition = `${z.x}px ${z.y}px`; }
+function fit(anim) {
+  const wide = innerWidth > 820, left = wide ? $('dock').offsetWidth + 40 : 16, right = document.body.classList.contains('nopanel') || !wide ? 16 : $('panel').offsetWidth + 40, w = innerWidth - left - right, h = innerHeight - 190, k = Math.min(w / L.box.w, h / L.box.h, 1.05);
+  S.zoom = { k, x: left + (w - L.box.w * k) / 2, y: 88 + (h - L.box.h * k) / 2 }; move(anim);
+}
+function zoom(f, x = innerWidth / 2, y = innerHeight / 2, anim) { const z = S.zoom, k = Math.min(2.5, Math.max(.08, z.k * f)); z.x = x - (x - z.x) * k / z.k; z.y = y - (y - z.y) * k / z.k; z.k = k; move(anim); }
+$('stage').addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaY) >= 40) zoom(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); else { S.zoom.x -= e.deltaX; S.zoom.y -= e.deltaY; move(); } }, { passive: false });
+let drag = null;
+$('stage').onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, zx: S.zoom.x, zy: S.zoom.y }; moved = false; };
+addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) { moved = true; $('stage').classList.add('panning'); } if (moved) { S.zoom.x = drag.zx + dx; S.zoom.y = drag.zy + dy; move(); } });
+addEventListener('pointerup', (e) => { if (drag && !moved && (e.target.id === 'stage' || e.target.id === 'world') && (S.keys.length || S.node)) reset(); drag = null; $('stage').classList.remove('panning'); });
+$('z-in').onclick = () => zoom(1.25, undefined, undefined, true); $('z-out').onclick = () => zoom(.8, undefined, undefined, true); $('z-fit').onclick = () => fit(true);
+$('v-map').onclick = () => view('map'); $('v-sizes').onclick = () => view('sizes'); ['prompts', 'cost'].forEach((v) => $('v-' + v).onclick = () => { reset(); openPanel(true); view(v); });
+$('b-check').onclick = () => S.panel === 'check' && !document.body.classList.contains('nopanel') ? reset() : openCheck();
+$('b-link').hidden = !SERVER?.langsmith; $('b-link').onclick = () => window.stateweightConnect();
+$('b-play').onclick = () => S.step === null ? startReplay() : (stop(), paint());
+$('b-waste').onclick = () => { const open = !document.body.classList.contains('nopanel') && S.panel === 'waste' && !S.node; if (open) openPanel(false); else { openPanel(true); reset(); } S.view === 'sizes' ? drawSizes() : S.view === 'prompts' ? drawPrompts() : S.view === 'cost' ? drawCost() : fit(true); };
+$('b-theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('stateweight-theme', t); } catch {} };
+try { const t = localStorage.getItem('stateweight-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+addEventListener('keydown', (e) => { if (e.target.closest('input,select,dialog')) return; if (e.key === 'Escape') { if (S.step !== null) { stop(); paint(); } else reset(); } else if (e.key === '/') { e.preventDefault(); $('q').focus(); } else if (S.step !== null && ['ArrowLeft', 'ArrowRight'].includes(e.key)) $('play').querySelector(`[data-p="${e.key === 'ArrowLeft' ? -1 : 1}"]`).click(); });
+let resized; addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { drawMap(); if (S.view === 'sizes') drawSizes(); if (S.view === 'prompts') drawPrompts(); if (S.view === 'cost') drawCost(); }, 150); });
+
+/* ---------- asking ---------- */
+let session = null;
+$('q').placeholder = 'Ask, or try “what if…”'; $('engine').textContent = SERVER?.claude ? 'Claude Code' : 'Copies a prompt';
+$('q').oninput = () => $('send').disabled = !$('q').value.trim();
+$('ask').onsubmit = async (e) => {
+  e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
+  if (!SERVER?.claude) return copy(`${q}\n\nAnswer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
+  $('q').value = ''; $('send').disabled = true; $('q').disabled = true; $('answer').hidden = false;
+  const show = (a) => { $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" aria-label="Close answer">✕</button></div><div class="a">${a}</div>`; $('answer').querySelector('button').onclick = () => { $('answer').hidden = true; reset(); }; };
+  show('<span style="color:var(--text-3)">Reading the measurements and your code…</span>');
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session }) }), a = await r.json();
+    if (!r.ok) throw new Error(a.error || 'Something went wrong.');
+    session = a.session; show(rich(a.answer)); const keys = (a.keys || []).filter((k) => K[k]); if (keys.length) { Object.assign(S, { keys, node: null, finding: null, panel: 'waste' }); view('map'); paint(); }
+  } catch (err) { show(`<span style="color:var(--bad)">${esc(err.message)}</span>`); }
+  $('q').disabled = false; $('q').focus();
+};
+
+$('crumb').textContent = '/ ' + D.project.name; $('name').textContent = D.project.name; document.title = D.project.name + ' · State Weight';
+$('lead').textContent = D.project.summary || `Each conversation carries ${kb(D.state.size)} of state. Pick a key to see where it goes.`;
+$('n-waste').textContent = D.findings.filter((f) => f.severity !== 'low').length; $('n-waste').hidden = !D.findings.some((f) => f.severity !== 'low');
+$('n-check').style.setProperty('--c', `var(${VERDICT[D.enough?.verdict] || '--text-3'})`); $('b-check').hidden = !D.enough; $('b-check').title = D.enough?.words || '';
+if (innerWidth <= 820) openPanel(false);
+drawPanel(); drawMap();
+if (location.hash === '#check' && D.enough) { history.replaceState(null, '', location.pathname); openCheck(); }
+</script>
+<!--CONNECT-->
+<dialog id="cx" aria-labelledby="cx-title"></dialog>
+<script>
+'use strict';
+/* The Connect window. The key goes from the box to stateweight on this computer, once, and is never kept in the page. */
+(() => {
+  const server = window.STATEWEIGHT_SERVER, info = server?.langsmith; if (!info) return;
+  const box = document.getElementById('cx'), start = document.body.classList.contains('start');
+  try { const t = localStorage.getItem('stateweight-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const el = (q) => box.querySelector(q), LOCK = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', LOOK = '<svg class="i" viewBox="0 0 24 24"><path d="M12 8v5M12 16.500v.1M10.300 4.300 2.800 17.500A2 2 0 0 0 4.500 20.500h15a2 2 0 0 0 1.700-3L13.700 4.300a2 2 0 0 0-3.400 0z"/></svg>';
+  const st = { step: 1, region: 0, own: '', link: null, project: '', since: '7d', turns: 100, root: info.root, find: '' };
+  async function call(what, body = {}) {
+    let r, a; try { r = await fetch('/api/langsmith/' + what, { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': server.token }, body: JSON.stringify(body) }); a = await r.json(); }
+    catch { throw new Error('stateweight isn’t answering. Is it still running in your terminal?'); }
+    if (!r.ok) throw new Error(a.error || 'Something went wrong.'); return a;
+  }
+  const site = () => info.regions[st.region]?.site;
+  const ago = (t) => { if (!t) return 'no runs yet'; const d = (Date.now() - new Date(/Z|[+-]\d\d:\d\d$/.test(t) ? t : t + 'Z')) / 864e5; return d < 1 / 24 ? 'just now' : d < 1 ? `${Math.round(d * 24)} h ago` : d < 60 ? `${Math.round(d)} day${Math.round(d) === 1 ? '' : 's'} ago` : `${Math.round(d / 30)} months ago`; };
+  function frame(body, left, right) {
+    box.innerHTML = `<div class="cx-top"><ol class="cx-steps">${['Key', 'Project', 'Read'].map((t, i) => `<li class="${st.step === i + 1 ? 'on' : st.step > i + 1 ? 'past' : ''}" ${st.step === i + 1 ? 'aria-current="step"' : ''}><i>${st.step > i + 1 ? '✓' : i + 1}</i>${t}</li>`).join('')}</ol><button class="btn icon" data-x aria-label="Close" ${start ? 'hidden' : ''}>✕</button></div><div class="cx-body">${body}<div class="cx-err" role="alert"></div></div><div class="cx-foot"><span>${left || ''}</span><span class="row">${right}</span></div>`;
+    el('[data-x]').onclick = () => box.close();
+    if (el('[data-forget]')) el('[data-forget]').onclick = async () => { try { await call('forget'); } catch {} st.link = null; st.step = 1; draw(); el('.cx-err').textContent = ''; note('The key is forgotten.'); };
+  }
+  const note = (t) => { el('.cx-err').innerHTML = `<span style="color:var(--good)">${esc(t)}</span>`; };
+  const fail = (e) => { if (el('.cx-err')) el('.cx-err').textContent = e.message; };
+  async function busy(button, words, work) { const was = button.textContent; button.disabled = true; button.textContent = words; el('.cx-err').textContent = ''; try { await work(); } catch (e) { fail(e); } if (button.isConnected) { button.disabled = false; button.textContent = was; } }
+  const forget = '<button class="btn" data-forget>Forget the key</button>';
+
+  function stepKey() {
+    const own = st.region === info.regions.length;
+    frame(`<h2 id="cx-title">${start ? 'Start with your LangSmith traces' : 'Connect LangSmith'}</h2><p>stateweight reads recent runs of your graph and draws them as a map: what’s heavy, what’s wasted, what it costs. It only asks LangSmith for data, and changes nothing there.</p>
+    ${info.env ? `<div class="cx-safe">${LOCK}<span style="flex:1">This terminal already has a key, for ${esc(info.env_host)}. It can be used without passing through this page.</span><button class="btn soft" data-env>Use it</button></div>` : ''}
+    <label for="cx-region">Where your LangSmith is</label><select class="in" id="cx-region">${info.regions.map((r, i) => `<option value="${i}" ${i === st.region ? 'selected' : ''}>${esc(r.name)} (${esc(r.site.replace('https://', ''))})</option>`).join('')}<option value="${info.regions.length}" ${own ? 'selected' : ''}>My own server</option></select>
+    ${own ? `<label for="cx-own">Its address</label><input class="in" id="cx-own" placeholder="https://langsmith.example.com" value="${esc(st.own)}" spellcheck="false">` : ''}
+    <label for="cx-key">API key</label><input class="in key-in" id="cx-key" placeholder="lsv2_sk_…" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+    <details open><summary>How to make a key that opens one workspace only</summary><ol><li>Open ${own ? 'your LangSmith’s settings' : `<a href="${esc(site())}/settings" target="_blank" rel="noopener noreferrer">LangSmith’s settings</a>`}, then <b>API Keys</b>, then <b>Create API Key</b>.</li><li>Choose a <b>service key</b>. Under <b>Specific Workspaces</b>, pick just the one with your project.</li><li>Set it to <b>expire</b> soon: a few days is plenty.</li><li>Copy it here. LangSmith shows it only once.</li><li>Finished? Delete it on that same page, in the <b>Service</b> tab.</li></ol></details>
+    <details><summary>Which kind of key?</summary><p><b>Service key</b> (<code>lsv2_sk_</code>): can be limited to one workspace. Best for this.</p><p><b>Personal token</b> (<code>lsv2_pt_</code>): works, but opens everything you can open. The workspace you pick for it is only its default, not a limit.</p><p><b>Tracing key</b> (<code>lsv2_tr_</code>): can only send traces, so it can’t be used here.</p><p>A key that can only read needs workspace roles, which are on LangSmith’s Enterprise plan. With any other key, the promise that nothing changes is stateweight’s: it only sends requests that read.</p></details>
+    <div class="cx-safe">${LOCK}<span>The key stays in stateweight’s memory on this computer. It isn’t saved or shown again, goes only to the address above, and is forgotten after 15 quiet minutes or when you stop stateweight.</span></div>`, '', '<button class="btn primary" data-go>Connect</button>');
+    const key = el('#cx-key'); if (!CSS.supports('-webkit-text-security', 'disc')) key.type = 'password';
+    el('#cx-region').onchange = (e) => { st.region = +e.target.value; const v = key.value; draw(); el('#cx-key').value = v; };
+    if (el('#cx-own')) el('#cx-own').oninput = (e) => st.own = e.target.value;
+    const go = async (body) => { const a = await call('connect', body); key.value = ''; st.link = a; st.project = ''; st.step = 2; draw(); };
+    el('[data-go]').onclick = (e) => busy(e.target, 'Connecting…', () => go({ key: key.value, endpoint: own ? st.own : info.regions[st.region].api }));
+    key.onkeydown = (e) => { if (e.key === 'Enter') el('[data-go]').click(); };
+    if (el('[data-env]')) el('[data-env]').onclick = (e) => busy(e.target, 'Connecting…', () => go({ env: true }));
+    key.focus();
+  }
+
+  function stepProject() {
+    const a = st.link, many = a.workspaces.length > 1;
+    frame(`<h2 id="cx-title">Pick a project</h2><p>Connected to ${esc(a.host)}${a.workspaces.length === 1 ? `, workspace <b>${esc(a.workspaces[0].name)}</b>` : ''}.</p>
+    ${many ? `<label for="cx-space">Workspace</label><select class="in" id="cx-space">${a.workspaces.map((w) => `<option value="${esc(w.id)}" ${w.id === a.workspace ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>` : ''}
+    ${many || a.personal ? `<div class="cx-safe cx-warn">${LOOK}<span>${a.personal ? 'This is a personal token: it opens everything you can open.' : `This key opens ${a.workspaces.length} workspaces.`} It works, but a service key for one workspace is safer.</span></div>` : ''}
+    <label for="cx-find">Project</label>${a.projects.length > 6 ? `<input class="in" id="cx-find" placeholder="Search ${a.projects.length} projects" value="${esc(st.find)}" spellcheck="false">` : ''}<div class="cx-list" role="radiogroup" aria-label="Project"></div>
+    <p style="font-size:12.5px;margin-top:12px">Prefer a development project. Production traces can hold real people’s messages. They’re measured in memory here and never saved, but they do pass through this computer.</p>`, forget, '<button class="btn primary" data-go disabled>Next</button>');
+    const list = () => {
+      const shown = a.projects.filter((p) => p.name.toLowerCase().includes(st.find.toLowerCase()));
+      el('.cx-list').innerHTML = shown.map((p) => `<button role="radio" aria-checked="${p.name === st.project}" data-p="${esc(p.name)}"><b>${esc(p.name)}</b><span>${p.runs != null ? p.runs.toLocaleString('en-US') + ' runs, ' : ''}${ago(p.last)}</span></button>`).join('') || `<p style="padding:10px 12px;margin:0">${a.projects.length ? 'No project with that name.' : 'This workspace has no projects this key can see.'}</p>`;
+      box.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { st.project = b.dataset.p; list(); }); el('[data-go]').disabled = !st.project;
+    };
+    list();
+    if (el('#cx-find')) el('#cx-find').oninput = (e) => { st.find = e.target.value; list(); };
+    if (many) el('#cx-space').onchange = async (e) => { const id = e.target.value; e.target.disabled = true; el('.cx-list').innerHTML = '<p style="padding:10px 12px;margin:0">Looking for its projects…</p>'; el('[data-go]').disabled = true; try { Object.assign(a, await call('projects', { workspace: id })); st.project = ''; st.find = ''; draw(); } catch (err) { e.target.disabled = false; fail(err); } };
+    el('[data-go]').onclick = () => { st.step = 3; draw(); };
+  }
+
+  const pick = (name, now, all) => `<div class="cx-pick" role="radiogroup" aria-label="${name}">${all.map(([v, t]) => `<button role="radio" aria-checked="${v === now}" data-${name}="${v}">${t}</button>`).join('')}</div>`;
+  function stepRead() {
+    frame(`<h2 id="cx-title">Read ${esc(st.project)}</h2><p>Traces say what each step received and returned. Your code says what it reads, so point at the folder that holds the graph.</p>
+    <label for="cx-root">Your graph’s code</label><input class="in" id="cx-root" value="${esc(st.root)}" spellcheck="false"><div id="cx-code" style="font-size:12.5px;margin-top:7px;min-height:19px;color:var(--text-3)"></div>
+    <div class="row" style="gap:28px"><div><label>How far back</label>${pick('since', st.since, [['24h', '1 day'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days']])}</div><div><label>Turns to read, newest first</label>${pick('turns', st.turns, [[50, '50'], [100, '100'], [300, '300'], [1000, '1,000']])}</div></div>
+    <p style="font-size:12.5px;margin-top:14px">100 is a good first look. LangSmith deletes traces when their retention ends: 14 days on its base plan, longer for extended ones.</p>`, forget, '<button class="btn" data-back>Back</button><button class="btn primary" data-go>Read and measure</button>');
+    let asked = 0; const look = async () => { const mine = ++asked, at = el('#cx-code'); at.textContent = 'Looking for a graph…'; let words, good = false;
+      try { const a = await call('code', { root: st.root }); good = a.graphs.length > 0; words = good ? `Found ${a.graphs.map((g) => `${g.file} (${g.steps} step${g.steps === 1 ? '' : 's'})`).slice(0, 2).join(' and ')}${a.graphs.length > 2 ? ' and more' : ''}` : 'No graph here. You can go on, but who reads each key will be unknown.'; } catch (e) { words = e.message; }
+      if (mine === asked && at.isConnected) { at.textContent = words; at.style.color = `var(${good ? '--good' : '--warn'})`; } };
+    let wait; el('#cx-root').oninput = (e) => { st.root = e.target.value; clearTimeout(wait); wait = setTimeout(look, 500); }; look();
+    box.querySelectorAll('.cx-pick button').forEach((b) => b.onclick = () => { if (b.dataset.since) st.since = b.dataset.since; else st.turns = +b.dataset.turns; b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', x === b)); });
+    el('[data-back]').onclick = () => { st.step = 2; draw(); };
+    el('[data-go]').onclick = (e) => busy(e.target, 'Starting…', async () => { await call('read', { project: st.project, since: st.since, turns: st.turns, root: st.root }); st.step = 3.5; draw(); });
+  }
+
+  async function reading() {
+    frame(`<h2 id="cx-title">Reading ${esc(st.project)}</h2><p>Each trace is measured in memory. Only key names, step names, sizes, costs and counts are kept.</p><div class="cx-bar"><i style="width:2%"></i></div><p data-says>Asking LangSmith for the newest runs…</p>`, '', '<button class="btn soft" data-stop>Stop</button>');
+    el('[data-stop]').onclick = () => call('stop').catch(fail);
+    for (let missed = 0; ;) {
+      await new Promise((r) => setTimeout(r, 500));
+      let j; try { j = await call('status'); missed = 0; } catch (e) { if (++missed > 5) return fail(e); continue; }
+      if (!box.open || !el('.cx-bar')) return;
+      if (j.state === 'reading') { el('.cx-bar i').style.width = Math.max(2, Math.min(96, j.got / j.turns * 96)) + '%'; if (j.looked) el('[data-says]').textContent = `${j.got} of up to ${j.turns} turns, from ${j.looked} trace${j.looked === 1 ? '' : 's'}`; }
+      else if (j.state === 'measuring') { el('.cx-bar i').style.width = '98%'; el('[data-says]').textContent = 'Measuring…'; }
+      else if (j.state === 'done') return done(j);
+      else { st.step = 3; draw(); return j.state === 'stopped' ? note('Stopped. Nothing was saved.') : fail(new Error(j.error || 'Reading stopped.')); }
+    }
+  }
+  function done(j) {
+    st.step = 4;
+    frame(`<h2 id="cx-title">Your map is ready</h2><p>${j.turns_read} turns read. Is that enough? <b>${esc(j.enough)}.</b> The Data check says what’s missing and how to log it.</p><p style="font-size:12.5px">Saved in <code style="overflow-wrap:anywhere">${esc(j.folder)}</code>, without messages or other values. To see it again: <code style="overflow-wrap:anywhere">stateweight open "${esc(j.folder)}"</code></p><div class="cx-safe">${LOCK}<span>The key is still in memory, in case you want another project. Finished with it? Forget it here, and delete it in LangSmith.</span></div>`, forget, '<button class="btn primary" data-go>Open the map</button>');
+    el('[data-go]').onclick = () => { location.hash = '#check'; location.reload(); };
+    el('[data-forget]').onclick = async (e) => { try { await call('forget'); e.target.disabled = true; note('The key is forgotten.'); } catch (err) { fail(err); } };
+  }
+  const draw = () => st.step === 1 ? stepKey() : st.step === 2 ? stepProject() : st.step === 3 ? stepRead() : reading();
+  window.stateweightConnect = async () => {
+    draw(); if (!box.open) box.showModal(); el('#cx-key')?.focus();
+    if (st.step === 1) { try { const a = await call('resume'); if (a.projects && st.step === 1 && !el('#cx-key')?.value) { st.link = a; st.step = 2; draw(); } } catch {} }
+  };
+  if (start) { box.addEventListener('cancel', (e) => e.preventDefault()); window.stateweightConnect(); }
+})();
+</script>
+<!--/CONNECT-->
+
+</body>
+</html>

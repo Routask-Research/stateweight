@@ -1,0 +1,37 @@
+"""Budgets, for tests and CI."""
+from __future__ import annotations
+
+import re
+
+from .fixes import human
+
+_UNITS = {"": 1, "B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3}
+
+
+def size_of(text: int | float | str) -> int:
+    if isinstance(text, (int, float)):
+        return int(text)
+    match = re.fullmatch(r"\s*([\d.]+)\s*([KMG]?B?)\s*", text, re.IGNORECASE)
+    if not match:
+        raise ValueError(f"{text!r} isn't a size: write it like 10KB")
+    unit = match[2].upper()
+    return int(float(match[1]) * _UNITS[unit if unit.endswith("B") or not unit else unit + "B"])
+
+
+def share_of(text: float | str) -> float:
+    if isinstance(text, str):
+        return float(text.strip().rstrip("%")) / 100 if text.strip().endswith("%") else float(text)
+    return float(text)
+
+
+def problems(data: dict, *, state=None, waste=None, keys: dict | None = None) -> list[str]:
+    out = []
+    if state is not None and data["state"]["max"] > size_of(state):
+        out.append(f"the state reached {human(data['state']['max'])} (budget {human(size_of(state))})")
+    if waste is not None and data["state"]["waste_share"] > share_of(waste):
+        out.append(f"{data['state']['waste_share']:.0%} of the state is wasted (budget {share_of(waste):.0%})")
+    sizes = {k["name"]: k["max"] for k in data["keys"]}
+    for key, limit in (keys or {}).items():
+        if sizes.get(key, 0) > size_of(limit):
+            out.append(f"`{key}` reached {human(sizes[key])} (budget {human(size_of(limit))})")
+    return out

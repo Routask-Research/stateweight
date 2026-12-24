@@ -1,0 +1,50 @@
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 1538, "cached": 0, "written": 1535, "out": 77, "thinking": 40, "counted": true, "dollars": 0.000231, "seconds": 1.67}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 1257, "cached": 0, "written": 1254, "out": 332, "thinking": 62, "counted": true, "dollars": 0.000323, "seconds": 3.15}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 882, "cached": 0, "written": 0, "out": 172, "thinking": 35, "counted": true, "dollars": 0.000174, "seconds": 3.7}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 10455, "cached": 1535, "written": 8917, "out": 390, "thinking": 103, "counted": true, "dollars": 0.001325, "seconds": 3.1}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 20724, "cached": 10452, "written": 10269, "out": 45, "thinking": 11, "counted": true, "dollars": 0.001411, "seconds": 2.85}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 1989, "cached": 1254, "written": 732, "out": 1127, "thinking": 187, "counted": true, "dollars": 0.000668, "seconds": 8.98}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 21518, "cached": 20721, "written": 794, "out": 1954, "thinking": 746, "counted": true, "dollars": 0.001284, "seconds": 14.97}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 5773, "cached": 0, "written": 5770, "out": 3053, "thinking": 887, "counted": true, "dollars": 0.002248, "seconds": 22.2}
+{"run": "NVDA", "step": "agent", "model": "gpt-6-luna", "in": 1730, "cached": 1596, "written": 0, "out": 664, "thinking": 99, "counted": true, "dollars": 0.000361, "seconds": 5.83}
+{"run": "NVDA", "step": "Bull Researcher", "model": "gpt-6-luna", "in": 5192, "cached": 0, "written": 5189, "out": 1557, "thinking": 300, "counted": true, "dollars": 0.001427, "seconds": 13.51}
+{"run": "NVDA", "step": "Bear Researcher", "model": "gpt-6-luna", "in": 7701, "cached": 0, "written": 7698, "out": 1533, "thinking": 190, "counted": true, "dollars": 0.001729, "seconds": 13.67}
+{"run": "NVDA", "step": "Research Manager", "model": "gpt-6-sol", "in": 3357, "cached": 0, "written": 3224, "out": 421, "thinking": 150, "counted": true, "dollars": 0.012536, "seconds": 5.7}
+{"run": "NVDA", "step": "Trader", "model": "gpt-6-luna", "in": 2237, "cached": 0, "written": 2104, "out": 336, "thinking": 172, "counted": true, "dollars": 0.000444, "seconds": 3.49}
+{"run": "NVDA", "step": "Aggressive Analyst", "model": "gpt-6-luna", "in": 5503, "cached": 0, "written": 5500, "out": 1165, "thinking": 516, "counted": true, "dollars": 0.00127, "seconds": 9.67}
+{"run": "NVDA", "step": "Conservative Analyst", "model": "gpt-6-luna", "in": 6755, "cached": 0, "written": 6752, "out": 975, "thinking": 451, "counted": true, "dollars": 0.001332, "seconds": 8.69}
+{"run": "NVDA", "step": "Neutral Analyst", "model": "gpt-6-luna", "in": 7760, "cached": 0, "written": 7757, "out": 839, "thinking": 307, "counted": true, "dollars": 0.001389, "seconds": 7.21}
+{"run": "NVDA", "step": "Portfolio Manager", "model": "gpt-6-sol", "in": 2961, "cached": 0, "written": 2828, "out": 533, "thinking": 144, "counted": true, "dollars": 0.012666, "seconds": 6.83}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 1538, "cached": 0, "written": 1535, "out": 83, "thinking": 46, "counted": true, "dollars": 0.000234, "seconds": 1.08}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 882, "cached": 0, "written": 0, "out": 263, "thinking": 51, "counted": true, "dollars": 0.00022, "seconds": 1.98}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 1257, "cached": 0, "written": 1254, "out": 419, "thinking": 86, "counted": true, "dollars": 0.000367, "seconds": 3.37}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 4091, "cached": 1535, "written": 2553, "out": 478, "thinking": 163, "counted": true, "dollars": 0.000574, "seconds": 3.25}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 2173, "cached": 1254, "written": 916, "out": 1000, "thinking": 136, "counted": true, "dollars": 0.000627, "seconds": 8.49}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 2548, "cached": 0, "written": 2414, "out": 1676, "thinking": 217, "counted": true, "dollars": 0.001153, "seconds": 12.76}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 14450, "cached": 4088, "written": 10359, "out": 2363, "thinking": 1034, "counted": true, "dollars": 0.002518, "seconds": 16.64}
+{"run": "KO", "step": "agent", "model": "gpt-6-luna", "in": 7015, "cached": 0, "written": 7012, "out": 3302, "thinking": 1034, "counted": true, "dollars": 0.002528, "seconds": 23.83}
+{"run": "KO", "step": "Bull Researcher", "model": "gpt-6-luna", "in": 6214, "cached": 0, "written": 6211, "out": 1504, "thinking": 276, "counted": true, "dollars": 0.001529, "seconds": 13.23}
+{"run": "KO", "step": "Bear Researcher", "model": "gpt-6-luna", "in": 8665, "cached": 0, "written": 8662, "out": 1923, "thinking": 370, "counted": true, "dollars": 0.002045, "seconds": 17.33}
+{"run": "KO", "step": "Research Manager", "model": "gpt-6-sol", "in": 3539, "cached": 0, "written": 3406, "out": 580, "thinking": 258, "counted": true, "dollars": 0.014581, "seconds": 6.76}
+{"run": "KO", "step": "Trader", "model": "gpt-6-luna", "in": 2409, "cached": 0, "written": 2276, "out": 457, "thinking": 238, "counted": true, "dollars": 0.000526, "seconds": 3.98}
+{"run": "KO", "step": "Aggressive Analyst", "model": "gpt-6-luna", "in": 6580, "cached": 0, "written": 6577, "out": 1209, "thinking": 380, "counted": true, "dollars": 0.001427, "seconds": 10.19}
+{"run": "KO", "step": "Conservative Analyst", "model": "gpt-6-luna", "in": 8192, "cached": 0, "written": 8189, "out": 730, "thinking": 195, "counted": true, "dollars": 0.001389, "seconds": 6.37}
+{"run": "KO", "step": "Neutral Analyst", "model": "gpt-6-luna", "in": 9219, "cached": 0, "written": 9216, "out": 1026, "thinking": 473, "counted": true, "dollars": 0.001665, "seconds": 9.13}
+{"run": "KO", "step": "Portfolio Manager", "model": "gpt-6-sol", "in": 3280, "cached": 0, "written": 3147, "out": 533, "thinking": 148, "counted": true, "dollars": 0.013463, "seconds": 5.49}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 904, "cached": 0, "written": 0, "out": 255, "thinking": 132, "counted": true, "dollars": 0.000218, "seconds": 2.2}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 1560, "cached": 0, "written": 1557, "out": 267, "thinking": 230, "counted": true, "dollars": 0.000328, "seconds": 2.58}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 1279, "cached": 0, "written": 1276, "out": 364, "thinking": 36, "counted": true, "dollars": 0.000342, "seconds": 2.63}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 1433, "cached": 0, "written": 1430, "out": 130, "thinking": 112, "counted": true, "dollars": 0.000244, "seconds": 1.62}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 1753, "cached": 0, "written": 1619, "out": 609, "thinking": 0, "counted": true, "dollars": 0.00052, "seconds": 4.62}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 9018, "cached": 1557, "written": 7458, "out": 642, "thinking": 330, "counted": true, "dollars": 0.001269, "seconds": 4.45}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 2192, "cached": 1276, "written": 913, "out": 1104, "thinking": 255, "counted": true, "dollars": 0.000679, "seconds": 9.87}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 1526, "cached": 1430, "written": 93, "out": 1374, "thinking": 252, "counted": true, "dollars": 0.000713, "seconds": 11.41}
+{"run": "BTC-USD", "step": "agent", "model": "gpt-6-luna", "in": 14666, "cached": 9015, "written": 5648, "out": 3830, "thinking": 2124, "counted": true, "dollars": 0.002711, "seconds": 29.84}
+{"run": "BTC-USD", "step": "Bull Researcher", "model": "gpt-6-luna", "in": 4627, "cached": 0, "written": 4624, "out": 1568, "thinking": 316, "counted": true, "dollars": 0.001362, "seconds": 14.39}
+{"run": "BTC-USD", "step": "Bear Researcher", "model": "gpt-6-luna", "in": 7126, "cached": 0, "written": 7123, "out": 1817, "thinking": 575, "counted": true, "dollars": 0.001799, "seconds": 14.82}
+{"run": "BTC-USD", "step": "Research Manager", "model": "gpt-6-sol", "in": 3272, "cached": 0, "written": 3139, "out": 414, "thinking": 72, "counted": true, "dollars": 0.012254, "seconds": 5.32}
+{"run": "BTC-USD", "step": "Trader", "model": "gpt-6-luna", "in": 2828, "cached": 0, "written": 2695, "out": 378, "thinking": 110, "counted": true, "dollars": 0.000539, "seconds": 3.35}
+{"run": "BTC-USD", "step": "Aggressive Analyst", "model": "gpt-6-luna", "in": 5036, "cached": 0, "written": 5033, "out": 1152, "thinking": 516, "counted": true, "dollars": 0.001205, "seconds": 9.81}
+{"run": "BTC-USD", "step": "Conservative Analyst", "model": "gpt-6-luna", "in": 6262, "cached": 0, "written": 6259, "out": 910, "thinking": 351, "counted": true, "dollars": 0.001238, "seconds": 8.22}
+{"run": "BTC-USD", "step": "Neutral Analyst", "model": "gpt-6-luna", "in": 7337, "cached": 0, "written": 7334, "out": 825, "thinking": 236, "counted": true, "dollars": 0.00133, "seconds": 8.75}
+{"run": "BTC-USD", "step": "Portfolio Manager", "model": "gpt-6-sol", "in": 3236, "cached": 0, "written": 3103, "out": 490, "thinking": 77, "counted": true, "dollars": 0.012923, "seconds": 4.94}

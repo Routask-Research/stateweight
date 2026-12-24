@@ -1,0 +1,205 @@
+<p align="center">
+  <img src="docs/brand/banner.png" alt="State Weight: like a bundle analyzer, for your LangGraph state. In the demo, a conversation goes from 27.8 KB to 4.1 KB with the same answers." width="100%">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-it-finds">What it finds</a> ·
+  <a href="#fix-it-and-prove-nothing-broke">Fix and prove</a> ·
+  <a href="#already-on-langsmith-start-there">LangSmith</a> ·
+  <a href="docs/case-studies/tradingagents/README.md">Case study</a> ·
+  <a href="#what-it-cant-see">Limits</a>
+</p>
+
+LangGraph hands the state to every step and saves it as the conversation goes. It's easy to put a whole document in there, or leave a debug key behind, and never notice.
+
+**State Weight shows you what's heavy, which step put it there, who reads it, and what it costs.** It runs on your machine.
+
+![The map: every pipe is as thick as the state it carries, and waste is red](docs/images/map.png)
+
+## Quick start
+
+```
+pip install git+https://github.com/Routask-Research/stateweight
+```
+
+| You have | Do this |
+|---|---|
+| Traces in LangSmith | `stateweight open`, then **Connect LangSmith**. Nothing runs. [More](#already-on-langsmith-start-there) |
+| Claude Code or Codex | Install the plugin and ask *"What's making my LangGraph state so big?"* [More](#use-it-with-claude-code-or-codex) |
+| A graph you can run | Wrap it with `weigh(graph)`. [More](#use-it-from-python) |
+| Only the source code | `stateweight scan` |
+
+Just curious? Clone this and run `python examples/bookshop.py`: no keys needed.
+
+## Follow a key
+
+Pick a key to follow it. Green: on its way to a step that reads it. Red: nobody ahead will.
+
+![Following one key through the graph](docs/images/trace.png)
+
+## What it finds
+
+| | |
+|---|---|
+| **Nobody reads it** | No step or router read the key, and no code in your project reads it by name |
+| **Same in every conversation** | A document or catalog copied into each one, instead of shared |
+| **Saved again, unchanged** | Usually a step that returns `{**state, ...}` |
+| **Grows every turn** | A list nothing trims |
+| **Repeated in every model call** | The same text sent to the model each time |
+| **Sent again within one run** | The same text handed to several agents, where the provider's cache can't reuse it |
+| **Holds its own text twice** | A transcript kept whole, by speaker, and as the latest reply |
+| **Two keys that say the same** | The same document in two formats |
+| **Looked up again, same answer** | A step that repeats a lookup the state already answers |
+| **Cached but never read back** | You pay to write the cache, and no later call uses it |
+
+Each comes with a fix, what it saves, and what to be careful about. The fixes are tested against real LangGraph in [`tests/test_fixes.py`](tests/test_fixes.py).
+
+## Fix it, and prove nothing broke
+
+```
+stateweight fix
+```
+
+Your own Claude Code makes each fix on a separate branch. stateweight then replays the same conversations on the old and the new code, and keeps the fix only if every turn takes the same steps, sends the model the same prompts and ends with the same answers. On the demo:
+
+```
+PROVED  10 of 10 turns identical: same answers, same way through the graph, same 20 prompts to the model.
+State  27.8 KB -> 4.1 KB a conversation
+Waste  85% -> 0%
+Saved  51.6 KB -> 1.7 KB a turn
+```
+
+![The map after the fix, with the proof: 10 of 10 turns identical](docs/images/proved.png)
+
+Your working copy isn't touched: merge the branch or drop it. Prefer to edit by hand, or with another agent? `stateweight prove` checks your changes against the last commit the same way.
+
+## See what it costs, and which step to blame
+
+![The Cost page: dollars per 1,000 turns, by step, by model and by conversation](docs/images/cost.png)
+
+The map marks the **costliest step**. The Cost page shows dollars per 1,000 turns, per conversation and per month; what you pay for (state, the rest of the prompt, replies); how long people wait for the model; and steps that ask it twice when once might do. Dollars are LangSmith's own when it has a price for the model. Otherwise you type the price of each model: stateweight never guesses one, and with several models it won't name a costliest step until it knows their prices.
+
+The Prompts page goes one level deeper: how much of each call came from which state key, and what's repeated word for word every time.
+
+![The Prompts view: how much of each model call came from which state key](docs/images/prompts.png)
+
+## Already on LangSmith? Start there
+
+```
+stateweight open
+```
+
+Nothing measured yet? The map opens on **Connect LangSmith**, and there's a button for it afterwards. Paste a key, pick the workspace and the project, and it draws your graph from real traffic. Nothing runs, so there's no fake data to write.
+
+![The Connect window, with how to make a key that opens one workspace only](docs/images/connect.png)
+
+**Use a service key for one workspace, with an expiry date.** The window shows how to make one. A personal token works too, but opens everything you can open. A tracing key can't read, so it won't work.
+
+**What happens to the key.** It stays in the memory of the stateweight process on your computer. It's never written to disk, never shown again, never put in a log or an error, and goes only to the LangSmith address you picked. It's forgotten after 15 quiet minutes, when you press *Forget the key*, or when you stop stateweight. The page can't send anything to other sites: its security policy forbids it. If you'd rather not paste it at all, set `LANGSMITH_API_KEY` in the terminal first and press *Use it*.
+
+**What happens to your traces.** They can hold your customers' messages, so they're measured in memory and never saved. The report has key names, step names, sizes, costs and the project's name, and conversations become "chat 1", "chat 2". stateweight only sends requests that read.
+
+### Is it enough data?
+
+![The Data check: what's missing, and what to log next](docs/images/check.png)
+
+The **Data check** says whether the traces hold enough to trust, and what to log next if they don't, with the code to add:
+
+- too few turns, or turns that don't say which conversation they belong to
+- steps nobody reached (with a ready question for Claude: which messages would reach them?)
+- hidden inputs, model calls that bypass tracing, missing token counts or prices
+- steps that spend time on something no trace explains, usually a database
+
+### From the command line
+
+```
+stateweight langsmith my-project --root path/to/your/graph --since 30d --turns 300
+```
+
+It takes `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT` (outside the US) and `LANGSMITH_WORKSPACE_ID` (if the key opens several) from the environment, or from a file with `--env-file`.
+
+**What traces can't say.** Which keys a step read. stateweight works that out from your code, so a step may be shown reading a key it only reads sometimes. For exact reads, and for `prove` and `fix`, run the graph. LangChain message objects also measure about 80 bytes smaller each than in a live run.
+
+## Use it with Claude Code or Codex
+
+```
+/plugin marketplace add Routask-Research/stateweight
+/plugin install stateweight@stateweight
+```
+
+Then ask: *"What's making my LangGraph state so big?"* It finds your graph, runs it with fake data, reads your code to check each finding, and opens the map. Each finding has a **Fix with Claude** button that copies a ready request, and you can ask what-ifs on the map: *"What if the shop adds 500 more books?"*
+
+## Use it from Python
+
+```python
+from stateweight import weigh
+
+with weigh(graph, outputs=["answer"]) as app:      # your StateGraph or compiled graph
+    for text in ["Hi", "Where's my order?", "Thanks"]:
+        app.invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": "ana"}})
+    app.report(root=".")                           # writes stateweight-report/index.html
+```
+
+```
+stateweight open        the map: ask it questions, or connect LangSmith
+stateweight scan        what the source alone shows, without running anything
+stateweight fix         fix findings on a branch, keeping only what is proved identical
+stateweight prove       your own changes against the last commit
+stateweight compare     this measurement against the last one
+stateweight check --state 10KB --waste 10%         fails your build when state gets heavy
+```
+
+In a test: `app.assert_under(state="10KB", waste=0.1)`.
+
+Run several conversations of a few turns: copies show up between conversations, and growth shows up over turns. Try the demo with `python examples/bookshop.py`.
+
+## On real projects
+
+Nine runs with real models and real data, on two popular projects, unmodified:
+
+- **[TradingAgents](docs/case-studies/tradingagents/README.md)**, agents that debate a stock. With 5 rounds of debate, 47% of its state is text it already holds. The debaters wrote 866,000 tokens to the provider's cache and read back **none**, although 63% of what they send starts exactly like an earlier prompt.
+- **[gpt-researcher](docs/case-studies/gpt-researcher/README.md)**, agents that write research reports. One key is 38% of everything sent to the model, because three steps each get all of it. Nothing is read from the cache there either.
+
+## What other projects keep in their state
+
+We read the source of 50 popular LangGraph projects: [what we found](survey/README.md).
+
+## What a proof does and doesn't show
+
+`prove` and `fix` run your `measure.py` three times: once on the old code, recording what the model and other services answer, then on the old and the new code with those answers replayed.
+
+- **A replay sends nothing.** Requests made with httpx or requests, which covers the OpenAI and Anthropic SDKs, get the recorded answer. Python's own connections to other machines are refused.
+- **Libraries that connect outside Python aren't blocked**, such as some database drivers and gRPC, and neither is anything on your own machine. Give those a fake in `measure.py`: it runs three times, so a real insert would happen three times.
+- **It covers the turns you recorded.** It says how many steps they reached. Pass `--test "pytest -q"` to run your tests on each fix too.
+- **What changes by itself**, like a timestamp, is left out and named.
+- **Fixes that change what the model sees**, such as trimming messages, can't be proved this way. `fix` leaves those to you.
+- It needs git, and `measure.py` in `stateweight-report/`. The skill writes that file for you.
+
+## What it can't see
+
+- **Only what ran.** A key that no run read is called "not read in these runs", never "unused", unless the code was searched too.
+- **A step that handles the whole state at once** (`{**state}`, `state.items()`) may read keys unseen. The finding says so.
+- **Reads outside your project**, such as another service reading the checkpoint tables. Name those keys in `outputs`.
+- **Inside a subgraph.** It's measured from outside; weigh it on its own to look in.
+- **Prompts from a hand-written fake model**, unless it calls `stateweight.prompt(messages)`. LangChain models and SDKs that use httpx are noticed on their own.
+- **Short values in prompts.** Text is traced to its key by matching runs of words, so a single word or number isn't.
+- Sizes are what LangGraph's serializer writes, before your database compresses it.
+
+## Your data
+
+Everything runs on your machine. The report holds key names, step names, file paths and sizes, never the values in your state, and it keeps itself out of git. Questions in the Ask bar go to your own Claude Code, which gets those measurements and can read your project's code, but not edit it.
+
+`fix` lets Claude Code read and edit files in a temporary checkout, with no shell. The edited code then runs on your machine. While a fix is being proved, the recorded answers and your state's values sit in a temporary folder, which is deleted at the end.
+
+## Requirements
+
+Python 3.11+ and langgraph 0.6+. Tested on langgraph 0.6, 1.0, 1.1, 1.2 and 1.3.
+
+## Name
+
+The project is State Weight. The package, the command and the plugin are `stateweight`.
+
+## Credits
+
+The look and the skill's flow follow [Floorplan](https://github.com/haydenschmitty/floorplan) by Hayden Smith, which maps whole codebases. See [NOTICE.md](NOTICE.md). Not affiliated with Floorplan or LangChain. MIT licence.

@@ -1,0 +1,6 @@
+{
+  "name": "stateweight",
+  "owner": { "name": "stateweight contributors" },
+  "metadata": { "description": "See what makes your LangGraph state heavy: a visual map of every state key, where it's wasted, and how to fix it." },
+  "plugins": [{ "name": "stateweight", "source": "./", "description": "See what makes your LangGraph state heavy: a visual map of every state key, where it's wasted, and how to fix it.", "category": "development" }]
+}

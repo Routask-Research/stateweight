@@ -1,0 +1,12 @@
+{
+  "name": "stateweight",
+  "interface": { "displayName": "stateweight" },
+  "plugins": [
+    {
+      "name": "stateweight",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
