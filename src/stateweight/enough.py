@@ -94,7 +94,7 @@ def assess(data: dict, facts: dict | None = None) -> dict:
             unnamed = f["model_calls"] - f["with_model"]
             add("prices", "Cost", level, "LangSmith has a price for every call" if level == "good" else f"{calls - cost['priced']} of {calls} model calls have no price",
                 "Costs are LangSmith's own, from its price list." if level == "good" else
-                (f"{unnamed} of them don't say which model they used. " if unnamed else "") + "Until then, type the price of each model on the Cost page.",
+                (f"{unnamed} of them don't say which model they used. " if unnamed else "") + "Until then, the Cost page uses list prices where it knows the model, and what you type.",
                 [] if level == "good" else ["In LangSmith, open Settings, then Models, and add the model's price. The match pattern has to fit the model's name.",
                                             "Calls also need ls_provider and ls_model_name in their metadata. LangChain adds those itself."],
                 careful="" if level == "good" else "New prices only apply to traces made afterwards.")

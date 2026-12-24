@@ -7,7 +7,6 @@ page can also connect to LangSmith: see connect.py for what happens to the key.
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import secrets
@@ -18,8 +17,10 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import money
 from .connect import Connection
 from .langsmith import LangSmithError
+from .money import SOURCES, clean, rates, ready
 from .report import build, start_page
 
 PORT = 4391
@@ -53,26 +54,35 @@ def parse(text: str) -> dict:
     return {"answer": text.strip(), "keys": []}
 
 
-def typed(prices: object, data: dict) -> str:
-    """The prices typed on the Cost page, in words, for the models in this profile that have none of their own."""
-    unpriced = (data.get("cost") or {}).get("unpriced") or {}
-    given = {}
-    for name in (unpriced.get("by") or {"unknown": 0}) if unpriced.get("calls") and isinstance(prices, dict) else ():
-        row = prices.get(name) if isinstance(prices.get(name), dict) else {}
-        row = {way: row[way] for way in ("in", "out") if type(row.get(way)) in (int, float) and math.isfinite(row[way]) and row[way] > 0}
-        if row:
-            given[name] = row
-    if not given:
+def dollars_in_words(prices: object, data: dict) -> str:
+    """What the model costs, for the answer: the page's prices (from the list, or typed there), and the totals the page shows with them."""
+    data = ready(data)
+    cost = data.get("cost")
+    if not cost:
         return ""
-    return ("Prices the user typed on the Cost page, in dollars per million tokens in and out: " + json.dumps(given) + ". They are for the calls under `unpriced`. "
-            "Use them for dollar questions, and say they are the user's own. Like the page, don't discount cached tokens, or say so if you do.")
+    models = [m for m, t in cost["unpriced"]["by"].items() if t["in"] or t["out"]]
+    typed = {m: row for m in models if (row := clean(prices.get(m)))} if isinstance(prices, dict) else {}
+    used = {m: {k: round(v, 6) for k, v in r.items() if v is not None} for m in models if (r := rates(m, typed.get(m)))}
+    out = ""
+    if used:
+        out = ("Prices in dollars per million tokens (read and write are for the provider's cache): " + json.dumps(used) + ". "
+               + (f"The user typed {json.dumps(typed)} on the Cost page. " if typed else "") + f"What they didn't type is a list price ({SOURCES}) or follows from the input price. ")
+    per = 1000 / cost["turns"]
+    total = money.dollars(cost, typed)
+    if total is None:
+        without = [m for m in models if not money.has_price(m, cost["unpriced"]["by"][m], typed.get(m))]
+        return out + f"No full price is known for {', '.join(without)}, so the total and each step's share of the bill are unknown. Say so, and don't compare steps by tokens."
+    steps = {n["node"]: round(money.dollars(n, typed) * per, 2) for n in cost["nodes"]}
+    cuts = {f["title"]: round(c, 2) for f, c in money.ranked(data, typed) if c is not None}
+    return (out + f"In dollars per 1,000 turns, with cached tokens at their own rates: the total is {total * per:.2f}; by step: {json.dumps(steps)}. "
+            f"What fixing each finding would cut, at most: {json.dumps(cuts)}. Those overlap: don't add them up. Use these numbers for dollar questions and say where the prices come from.")
 
 
 def ask(claude: str, root: Path, data: dict, question: str, session: str | None = None, model: str | None = None, prices: object = None) -> dict:
     # The question goes in through stdin, never the command line, so it can't be read as an option or by a shell.
     args = [claude, "-p", "--output-format", "json", "--strict-mcp-config", "--tools", "Read,Grep,Glob",
             "--allowedTools", "Read", "Grep", "Glob", "--disallowedTools", *DENIED]
-    told = typed(prices, data)  # with every question: they can be typed or changed half-way through a conversation
+    told = dollars_in_words(prices, data)  # with every question: they can be typed or changed half-way through a conversation
     if session and re.fullmatch(r"[0-9a-fA-F-]{36}", session):
         args += ["--resume", session]
         prompt = f"{told}\n\nQuestion: {question}" if told else question

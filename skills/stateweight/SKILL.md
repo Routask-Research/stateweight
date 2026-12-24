@@ -98,7 +98,7 @@ Arguments: $ARGUMENTS
 - Never ask for the key in chat, read it, print it, or open the project's `.env`. The user pastes it in that page, or runs the command themselves with `--env-file`.
 - Which keys each step reads is worked out from the code here, not observed. Say so when it matters, and check the code before calling a key unused.
 - Read `enough` in profile.json first: it says what's missing and what to log. Don't state an average as fact when its verdict is `no`.
-- `cost` has tokens and dollars by step. Only quote dollars when every call is priced (`unpriced.calls` is 0), or say which price you assumed.
+- `cost` has tokens and dollars by step. For dollars, use what `stateweight show` prints: it knows list prices, bills cached tokens at their own rates, and says what each finding would cut. If it prints no cost, a model has no price: say so, and don't compare steps by tokens.
 - `prove` and `fix` still need a `measure.py`.
 
 ## Fixing

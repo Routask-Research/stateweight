@@ -270,13 +270,21 @@ def _prompts(turns: list[Turn]) -> dict | None:
 def _cost(turns: list[Turn]) -> dict | None:
     """What the model calls cost: tokens in and out, dollars where LangSmith had a price, and time.
 
-    A price is never made up. Calls without one are kept apart, so the page can price them with what the user types."""
+    A price is never made up. Calls without one are kept apart, so that money.py can price them from the providers' lists or what the user types."""
     def blank() -> dict:
         return {"calls": 0, "in": 0, "out": 0, "cached": 0, "stored": 0, "cost": 0.0, "cost_in": 0.0, "cost_out": 0.0, "seconds": 0.0,
-                "unpriced": {"calls": 0, "in": 0, "out": 0, "by": {}}}
+                "by": {}, "unpriced": {"calls": 0, "in": 0, "out": 0, "by": {}}}
 
     def add(row: dict, p: Any) -> None:
         sent, wrote = round(p.tokens or p.chars / CHARS_PER_TOKEN), p.out or 0
+
+        def tally(by: dict) -> None:
+            mine = by.setdefault(p.model or "unknown", {"in": 0, "out": 0, "cached": 0, "stored": 0, "longest": 0})
+            for k, v in (("in", sent), ("out", wrote), ("cached", p.cached or 0), ("stored", p.stored or 0)):
+                mine[k] += v
+            mine["longest"] = max(mine["longest"], sent)  # some providers charge more for long prompts
+
+        tally(row["by"])
         row["calls"] += 1
         row["in"] += sent
         row["out"] += wrote
@@ -291,9 +299,7 @@ def _cost(turns: list[Turn]) -> dict | None:
             row["unpriced"]["calls"] += 1
             row["unpriced"]["in"] += sent
             row["unpriced"]["out"] += wrote
-            mine = row["unpriced"]["by"].setdefault(p.model or "unknown", {"in": 0, "out": 0})
-            mine["in"] += sent
-            mine["out"] += wrote
+            tally(row["unpriced"]["by"])
 
     total, nodes, models, chats = blank(), {}, {}, {}
     per_turn, runs, repeated, counted, split = [], Counter(), Counter(), 0, True

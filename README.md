@@ -78,7 +78,9 @@ Your working copy isn't touched: merge the branch or drop it. Prefer to edit by 
 
 ![The Cost page: dollars per 1,000 turns, by step, by model and by conversation](docs/images/cost.png)
 
-The map marks the **costliest step**. The Cost page shows dollars per 1,000 turns, per conversation and per month; what you pay for (state, the rest of the prompt, replies); how long people wait for the model; and steps that ask it twice when once might do. Dollars are LangSmith's own when it has a price for the model. Otherwise you type the price of each model: stateweight never guesses one, and with several models it won't name a costliest step until it knows their prices.
+The map marks the **costliest step**. The Cost page shows dollars per 1,000 turns, per conversation and per month; what you pay for (state, the rest of the prompt, replies); how long people wait for the model; and steps that ask it twice when once might do. Dollars are LangSmith's own when it has a price for the model. Otherwise they use OpenAI's and Anthropic's list prices, which you can change, or the ones you type for any other model. Reading from the provider's cache and writing to it are billed at their own rates. stateweight never guesses a price: with several models, shares stay "unknown" until each has one.
+
+Findings are ranked by what fixing them would cut from the bill. What they keep **stored** is shown apart, since most stored text never reaches the model.
 
 The Prompts page goes one level deeper: how much of each call came from which state key, and what's repeated word for word every time.
 

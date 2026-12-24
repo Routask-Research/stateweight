@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from stateweight.money import ready
 from stateweight.report import html
 
 ROUNDS = Path(__file__).parent.parent / "docs" / "case-studies" / "tradingagents" / "5-rounds.json"
@@ -37,7 +38,7 @@ def viewer(tmp_path):
         """Run the map's script, then ``probe``: an async function's body that returns something JSON can hold."""
         data = data or json.loads(ROUNDS.read_text(encoding="utf-8"))
         code = max(re.findall(r"<script>(.*?)</script>", html({}), re.S), key=len)
-        given = json.dumps({"data": data, "size": size, "server": server, "stored": stored or {}})
+        given = json.dumps({"data": ready(data), "size": size, "server": server, "stored": stored or {}})
         at = tmp_path / "probe.js"
         at.write_text(f"const INPUT = {given};\n{PAGE}\n{code}\n(async () => {{ {probe} }})().then((x) => console.log('\\n>>>' + JSON.stringify(x)));", encoding="utf-8")
         done = subprocess.run([node, str(at)], capture_output=True, text=True, encoding="utf-8", timeout=30)
