@@ -219,3 +219,46 @@ def test_progress_shows_while_claude_works(viewer):
       const read = async () => { seen.push($('doing').textContent); return at < bytes.length ? { done: false, value: bytes.slice(at, at += 17) } : { done: true }; };  // cut anywhere, even inside a letter
       globalThis.fetch = async () => ({ ok: true, body: { getReader: () => ({ read }) } }); $('q').value = 'why?'; await $('ask').onsubmit({ preventDefault() {} }); return [[...new Set(seen)], $('answer').innerHTML, session];""", server={"token": "t", "claude": True})
     assert said[0] == ["", "Reading é.py", "Writing the answer"] and '<div class="a">done</div>' in said[1] and said[2] == "s"
+
+
+ADDRESS = "globalThis.history = { replaceState: (a, b, to) => location.hash = to[0] === '#' ? to : '' }; Object.assign(location, { pathname: '/', search: '' });"
+
+
+def test_the_address_follows_the_selection_and_brings_it_back(viewer):
+    said = viewer(ADDRESS + """const out = [], see = () => out.push(location.hash), now = () => [S.view, S.panel, S.node, S.keys, S.finding?.id ?? null];
+      pickNode('Bull Researcher'); see(); pickKey('messages'); see(); showFinding(D.findings[0]); see(); openCheck(); see(); $('v-cost').onclick(); see(); $('v-map').onclick(); see();
+      const back = []; for (const h of ['#step=Bull%20Researcher', '#key=messages', '#finding=cache%3Aunread', '#check', '#view=cost', '#step=Trader&view=cost', '#step=Gone&key=%E0%A4%A', '#toString=1', '#']) { go(h); back.push([h, ...now()]); if (h.length > 1 && !/Gone|toString/.test(h)) see(); }
+      return [out, back];""")
+    addresses = ["#step=Bull%20Researcher", "#key=messages", "#finding=repeat%3Ainvestment_debate_state", "#check", "#view=cost", ""]
+    assert said[0] == [*addresses, "#step=Bull%20Researcher", "#key=messages", "#finding=cache%3Aunread", "#check", "#view=cost", "#step=Trader&view=cost"]
+    nothing = ["map", "waste", None, [], None]
+    assert [b[1:] for b in said[1]] == [["map", "node", "Bull Researcher", [], None], ["map", "key", None, ["messages"], None], ["map", "waste", None, [], "cache:unread"], ["map", "check", None, [], None],
+                                       ["cost", "waste", None, [], None], ["cost", "node", "Trader", [], None], nothing, nothing, nothing]
+
+
+def test_search_finds_keys_and_steps(viewer):
+    said = viewer("""const look = (q) => { $('find').value = q; $('find').oninput(); return $('keys').innerHTML; }, enter = (key = 'Enter') => $('find').onkeydown({ key });
+      $('find').blur = () => {}; const all = look(''), debate = look('Debate state'), bull = look('bull'), none = look('<zzz>'); look('bull'); enter(); const picked = S.node; look('trade date'); enter(); enter(); const key = S.keys; enter('Escape'); return { all, debate, bull, none, picked, key, cleared: $('keys').innerHTML.includes('What’s in the state') };""")
+    listed = lambda html, what: re.findall(f'data-{what}="(.*?)"', html)  # noqa: E731
+    assert len(listed(said["all"], "k")) > 10 and sorted(listed(said["debate"], "k")) == ["investment_debate_state", "risk_debate_state"]
+    assert listed(said["bull"], "step") == ["Bull Researcher"] and "No key or step is called “&lt;zzz&gt;”" in said["none"]
+    assert said["picked"] == "Bull Researcher" and said["key"] == ["trade_date"] and said["cleared"]
+
+
+def test_not_a_problem_puts_a_finding_aside_with_its_reason(viewer):
+    probe = """const see = () => [$('panel').innerHTML.split('Not a problem (')[0].includes('You pay to cache'), $('n-waste').textContent, $('panel').innerHTML.match(/Not a problem \\((\\d)\\)/)?.[1] ?? null];
+      let kept; localStorage.setItem = (k, v) => { if (k === 'stateweight-aside') kept = v; }; const out = [see()]; """
+    before, put, inside, cost, back, kept, words = viewer(probe + """putAside('cache:unread', 'We <turned> it off'); out.push(see()); const panel = $('panel').innerHTML; $('v-cost').onclick(); out.push([panel.includes('We &lt;turned&gt; it off')], see()); const saved = kept;
+      reset(); view('map'); putAside('cache:unread'); out.push(see()); return [...out, JSON.parse(saved), findingCard(D.findings[0])];""")
+    assert before == back == [True, 4, None] and put == [False, 3, "1"] and inside == [True] and cost[0] is False
+    assert kept == {"TradingAgents, 5 rounds": {"cache:unread": "We <turned> it off"}} and "required" in words
+    stored = {"stateweight-aside": json.dumps(kept)}
+    assert viewer(probe + "return out;", stored=stored)[0] == [False, 3, "1"]
+    other = {**json.loads(ROUNDS.read_text(encoding="utf-8")), "project": {"name": "Another", "summary": ""}}
+    assert viewer(probe + "return out;", other, stored=stored)[0] == before  # one project's reasons say nothing about another's
+
+
+def test_both_sides_can_be_put_away(viewer):
+    said = viewer("""const has = (c) => document.body.classList.contains(c), out = []; $('b-side').onclick(); out.push(has('nopanel')); $('b-dock').onclick(); out.push(has('nodock')); pickNode('Trader'); out.push(has('nopanel'));
+      $('b-dock').onclick(); out.push(has('nodock')); return out;""")
+    assert said == [True, True, False, False]  # picking a step brings its panel back
