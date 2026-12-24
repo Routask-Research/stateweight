@@ -7,6 +7,7 @@ page can also connect to LangSmith: see connect.py for what happens to the key.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import secrets
@@ -52,15 +53,31 @@ def parse(text: str) -> dict:
     return {"answer": text.strip(), "keys": []}
 
 
-def ask(claude: str, root: Path, data: dict, question: str, session: str | None = None, model: str | None = None) -> dict:
+def typed(prices: object, data: dict) -> str:
+    """The prices typed on the Cost page, in words, for the models in this profile that have none of their own."""
+    unpriced = (data.get("cost") or {}).get("unpriced") or {}
+    given = {}
+    for name in (unpriced.get("by") or {"unknown": 0}) if unpriced.get("calls") and isinstance(prices, dict) else ():
+        row = prices.get(name) if isinstance(prices.get(name), dict) else {}
+        row = {way: row[way] for way in ("in", "out") if type(row.get(way)) in (int, float) and math.isfinite(row[way]) and row[way] > 0}
+        if row:
+            given[name] = row
+    if not given:
+        return ""
+    return ("Prices the user typed on the Cost page, in dollars per million tokens in and out: " + json.dumps(given) + ". They are for the calls under `unpriced`. "
+            "Use them for dollar questions, and say they are the user's own. Like the page, don't discount cached tokens, or say so if you do.")
+
+
+def ask(claude: str, root: Path, data: dict, question: str, session: str | None = None, model: str | None = None, prices: object = None) -> dict:
     # The question goes in through stdin, never the command line, so it can't be read as an option or by a shell.
     args = [claude, "-p", "--output-format", "json", "--strict-mcp-config", "--tools", "Read,Grep,Glob",
             "--allowedTools", "Read", "Grep", "Glob", "--disallowedTools", *DENIED]
+    told = typed(prices, data)  # with every question: they can be typed or changed half-way through a conversation
     if session and re.fullmatch(r"[0-9a-fA-F-]{36}", session):
         args += ["--resume", session]
-        prompt = question
+        prompt = f"{told}\n\nQuestion: {question}" if told else question
     else:
-        prompt = f"{GUIDE}\n\n<measurements>\n{json.dumps(slim(data))}\n</measurements>\n\nQuestion: {question}"
+        prompt = f"{GUIDE}\n\n<measurements>\n{json.dumps(slim(data))}\n</measurements>\n\n" + (f"{told}\n\n" if told else "") + f"Question: {question}"
     if model:
         args += ["--model", model]
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LANGSMITH_", "LANGCHAIN_"))}  # it has no use for that key
@@ -147,7 +164,7 @@ def make_server(folder: Path, root: Path, port: int = PORT, claude: str | None =
                 return self.json(429, {"error": "Still answering the last question."})
             try:
                 data = json.loads((link.folder / "profile.json").read_text(encoding="utf-8"))
-                self.json(200, ask(claude, link.root, data, question, body.get("session"), model))
+                self.json(200, ask(claude, link.root, data, question, body.get("session"), model, body.get("prices")))
             except subprocess.TimeoutExpired:
                 self.json(504, {"error": "Claude Code took too long. Try a narrower question."})
             except (RuntimeError, OSError) as err:

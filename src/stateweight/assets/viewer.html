@@ -217,6 +217,7 @@ const rate = (x) => { const n = parseFloat(x); return n > 0 ? n : 0; };
 const byModel = (r) => Object.entries(r.unpriced.by || { unknown: r.unpriced }), toPrice = C ? byModel(C).filter(([, u]) => u.in + u.out).map(([m]) => m) : [];
 const typedFor = (r, way) => byModel(r).reduce((a, [m, u]) => a + u[way] * rate(prices[m]?.[way]), 0) / 1e6;
 const money = (r) => r.cost + typedFor(r, 'in') + typedFor(r, 'out');       // LangSmith's price, or the one typed here
+const typedPrices = () => Object.fromEntries(toPrice.map((m) => [m, Object.fromEntries(['in', 'out'].map((way) => [way, rate(prices[m]?.[way])]).filter(([, n]) => n))]).filter(([, p]) => p.in || p.out));  // for the Ask bar
 const known = () => !!C && (!C.unpriced.calls || toPrice.every((m) => rate(prices[m]?.in) > 0)), measured = () => !!C && !C.unpriced.calls;
 const weigh = (r) => known() ? money(r) : r.in + r.out, shareOf = (r) => weigh(r) / (weigh(C) || 1);
 const usd = (x) => x >= 100 ? '$' + Math.round(x).toLocaleString('en-US') : x >= 1 ? '$' + x.toFixed(2) : x > 0 ? '$' + (x >= .1 ? x.toFixed(2) : x.toPrecision(2)).replace(/e.*$/, '') : '$0';
@@ -583,12 +584,13 @@ $('q').placeholder = 'Ask, or try “what if…”'; $('engine').textContent = S
 $('q').oninput = () => $('send').disabled = !$('q').value.trim();
 $('ask').onsubmit = async (e) => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
-  if (!SERVER?.claude) return copy(`${q}\n\nAnswer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
+  const typed = typedPrices();
+  if (!SERVER?.claude) return copy(`${q}\n\n${Object.keys(typed).length ? `My model prices, in dollars per million tokens: ${JSON.stringify(typed)}\n\n` : ''}Answer from the LangGraph state measurements in stateweight-report/profile.json and from the code. Say which parts are measured and which are your estimate.`);
   $('q').value = ''; $('send').disabled = true; $('q').disabled = true; $('answer').hidden = false;
   const show = (a) => { $('answer').innerHTML = `<div class="q"><span>${esc(q)}</span><button class="btn icon" aria-label="Close answer">✕</button></div><div class="a">${a}</div>`; $('answer').querySelector('button').onclick = () => { $('answer').hidden = true; reset(); }; };
   show('<span style="color:var(--text-3)">Reading the measurements and your code…</span>');
   try {
-    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session }) }), a = await r.json();
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-stateweight-token': SERVER.token }, body: JSON.stringify({ question: q, session, prices: typed }) }), a = await r.json();
     if (!r.ok) throw new Error(a.error || 'Something went wrong.');
     session = a.session; show(rich(a.answer)); const keys = (a.keys || []).filter((k) => K[k]); if (keys.length) { Object.assign(S, { keys, node: null, finding: null, panel: 'waste' }); view('map'); paint(); }
   } catch (err) { show(`<span style="color:var(--bad)">${esc(err.message)}</span>`); }
